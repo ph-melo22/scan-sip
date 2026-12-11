@@ -254,7 +254,13 @@ def test_cors_only_configured_origin(client):
 
 def test_openapi_documents_routes(client):
     paths = client.get("/openapi.json").json()["paths"]
-    for p in ("/health", "/api/v1/projects", "/api/v1/scans", "/api/v1/scans/{scan_id}/findings"):
+    for p in (
+        "/health",
+        "/api/v1/projects",
+        "/api/v1/scans",
+        "/api/v1/scans/{scan_id}/findings",
+        "/api/v1/scans/{scan_id}/compare",
+    ):
         assert p in paths
 
 

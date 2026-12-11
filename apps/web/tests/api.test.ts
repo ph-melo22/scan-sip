@@ -56,4 +56,39 @@ describe("api client", () => {
     expect(url).toContain("offset=20");
     expect(url).not.toContain("tool=");
   });
+
+  it("builds scan-comparison query strings without empty params", async () => {
+    const f = vi.fn().mockResolvedValue(
+      json({
+        baseline_scan_id: "b1",
+        current_scan_id: "c1",
+        project_id: "p1",
+        summary: {
+          new: 0,
+          fixed: 0,
+          unchanged: 0,
+          moved: 0,
+          engines_compared: [],
+          baseline_incomplete_engines: [],
+          current_incomplete_engines: [],
+          excluded_baseline_findings: 0,
+          excluded_current_findings: 0,
+          comparison_complete: true,
+        },
+        items: [],
+        total: 0,
+        limit: 50,
+        offset: 0,
+      }),
+    );
+    vi.stubGlobal("fetch", f);
+    await api.compareScans("c1", { baselineId: "b1", change: "new", tool: "", limit: 10 });
+    const url = String(f.mock.calls[0][0]);
+    expect(url).toContain("/api/v1/scans/c1/compare?");
+    expect(url).toContain("baseline_id=b1");
+    expect(url).toContain("change=new");
+    expect(url).toContain("limit=10");
+    expect(url).not.toContain("tool=");
+    expect(url).not.toContain("severity=");
+  });
 });

@@ -7,7 +7,8 @@ Nothing on this page is implemented in v0.1.0. The detailed, prioritised work li
 1. **Hardening & validation** — run against a real Gitleaks; Alembic migrations; optional API token;
    scan cancellation; Linux CI matrix; Windows support decision.
 2. **Dependency & supply-chain engine** — lockfile parsing, advisory lookups (offline DB first).
-3. **Trends** — diff between scans using the stable `fingerprint` (new / fixed / unchanged).
+3. **Trends** — diff between scans using the stable `fingerprint` (new / fixed / unchanged) is
+   implemented; longer-term trend views are still future work.
 
 ## Candidate engines (status: `not_implemented`)
 

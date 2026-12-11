@@ -97,4 +97,50 @@ export interface FindingFilters {
   offset?: number;
 }
 
+export type FindingChange = "new" | "fixed" | "unchanged";
+
+export interface ComparisonSummary {
+  new: number;
+  fixed: number;
+  unchanged: number;
+  /** Subset of unchanged whose line shifted between the two scans. */
+  moved: number;
+  engines_compared: string[];
+  baseline_incomplete_engines: string[];
+  current_incomplete_engines: string[];
+  excluded_baseline_findings: number;
+  excluded_current_findings: number;
+  comparison_complete: boolean;
+}
+
+export interface ComparisonItem {
+  change: FindingChange;
+  moved: boolean;
+  line_shift: number | null;
+  baseline_line_start: number | null;
+  /** Current scan's finding, except for "fixed" where it is the baseline's. */
+  finding: Finding;
+}
+
+export interface ScanComparison {
+  baseline_scan_id: string;
+  current_scan_id: string;
+  project_id: string;
+  summary: ComparisonSummary;
+  items: ComparisonItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ComparisonFilters {
+  baselineId?: string;
+  change?: FindingChange | "";
+  severity?: Severity | "";
+  engine?: string;
+  tool?: string;
+  limit?: number;
+  offset?: number;
+}
+
 export const isActive = (s: ScanStatus) => s === "queued" || s === "running";

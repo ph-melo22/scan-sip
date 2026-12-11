@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OverviewView } from "@/components/OverviewView";
 import { ProjectDetailView } from "@/components/ProjectDetailView";
 import { ProjectsView } from "@/components/ProjectsView";
+import { ScanComparison } from "@/components/ScanComparison";
 import { ScanDetailView } from "@/components/ScanDetailView";
 import { ApiError, api } from "@/lib/api";
-import type { Finding, Scan, ScanDetail } from "@/lib/types";
+import type { Finding, Scan, ScanComparison as ScanComparisonData, ScanDetail } from "@/lib/types";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -172,6 +173,11 @@ describe("Project detail", () => {
 });
 
 describe("Scan detail", () => {
+  beforeEach(() => {
+    // The comparison section lists earlier scans; default to none in these tests.
+    vi.spyOn(api, "listScans").mockResolvedValue(page([]));
+  });
+
   it("renders findings with a redacted-evidence detail panel", async () => {
     vi.spyOn(api, "getScan").mockResolvedValue(detail());
     vi.spyOn(api, "listFindings").mockResolvedValue(page([finding]));
@@ -233,5 +239,120 @@ describe("Scan detail", () => {
         expect.objectContaining({ severity: "high", offset: 0 }),
       ),
     );
+  });
+});
+
+describe("Scan comparison", () => {
+  const earlier: Scan = {
+    ...scanBase,
+    id: "33333333-3333-3333-3333-333333333333",
+    created_at: "2025-12-31T10:00:00Z",
+    started_at: "2025-12-31T10:00:00Z",
+    summary: { total_findings: 2, severity_counts: { high: 2 }, analysis_complete: true },
+  };
+
+  const comparison = (over: Partial<ScanComparisonData> = {}): ScanComparisonData => ({
+    baseline_scan_id: earlier.id,
+    current_scan_id: scanBase.id,
+    project_id: scanBase.project_id,
+    summary: {
+      new: 1,
+      fixed: 1,
+      unchanged: 1,
+      moved: 1,
+      engines_compared: ["security/semgrep"],
+      baseline_incomplete_engines: [],
+      current_incomplete_engines: [],
+      excluded_baseline_findings: 0,
+      excluded_current_findings: 0,
+      comparison_complete: true,
+    },
+    items: [
+      {
+        change: "unchanged",
+        moved: true,
+        line_shift: 3,
+        baseline_line_start: 3,
+        finding: { ...finding, id: "c-moved", line_start: 6, line_end: 6 },
+      },
+      {
+        change: "fixed",
+        moved: false,
+        line_shift: null,
+        baseline_line_start: null,
+        finding: { ...finding, id: "b-fixed", title: "old-issue", line_start: 9, line_end: 9 },
+      },
+      {
+        change: "new",
+        moved: false,
+        line_shift: null,
+        baseline_line_start: null,
+        finding: { ...finding, id: "c-new", title: "fresh-issue", line_start: 12, line_end: 12 },
+      },
+    ],
+    total: 3,
+    limit: 50,
+    offset: 0,
+    ...over,
+  });
+
+  function stubScans(compareImpl?: () => Promise<ScanComparisonData>) {
+    vi.spyOn(api, "listScans").mockResolvedValue(page([scanBase, earlier]));
+    return vi.spyOn(api, "compareScans").mockImplementation(compareImpl ?? (async () => comparison()));
+  }
+
+  it("explains there is nothing to compare against when no earlier scan exists", async () => {
+    vi.spyOn(api, "listScans").mockResolvedValue(page([scanBase]));
+    render(<ScanComparison scan={detail()} />);
+    expect(await screen.findByText(/no earlier finished scan/i)).toBeInTheDocument();
+  });
+
+  it("shows new/fixed/unchanged counts and moved locations after picking a baseline", async () => {
+    stubScans();
+    render(<ScanComparison scan={detail()} />);
+    await userEvent.selectOptions(await screen.findByLabelText("Baseline scan"), earlier.id);
+
+    expect(await screen.findByRole("button", { name: "New (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fixed (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unchanged (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All (3)" })).toBeInTheDocument();
+    expect(screen.getByText(/1 unchanged finding moved line/i)).toBeInTheDocument();
+    expect(screen.getByText("Unchanged (moved)")).toBeInTheDocument();
+    expect(screen.getByText("src/app.py:3 → 6")).toBeInTheDocument();
+    expect(screen.getByText("fresh-issue")).toBeInTheDocument();
+    expect(screen.getByText("old-issue")).toBeInTheDocument();
+  });
+
+  it("passes the change filter to the API", async () => {
+    const spy = stubScans();
+    render(<ScanComparison scan={detail()} />);
+    await userEvent.selectOptions(await screen.findByLabelText("Baseline scan"), earlier.id);
+    await screen.findByRole("button", { name: "Fixed (1)" });
+    await userEvent.click(screen.getByRole("button", { name: "Fixed (1)" }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenLastCalledWith(
+        scanBase.id,
+        expect.objectContaining({ baselineId: earlier.id, change: "fixed", offset: 0 }),
+      ),
+    );
+  });
+
+  it("warns when the comparison only covers engines completed in both scans", async () => {
+    stubScans(async () =>
+      comparison({
+        summary: {
+          ...comparison().summary,
+          comparison_complete: false,
+          current_incomplete_engines: ["security/gitleaks"],
+          excluded_current_findings: 2,
+        },
+      }),
+    );
+    render(<ScanComparison scan={detail()} />);
+    await userEvent.selectOptions(await screen.findByLabelText("Baseline scan"), earlier.id);
+    const notice = await screen.findByTestId("compare-incomplete-notice");
+    expect(notice).toHaveTextContent(/comparison is partial/i);
+    expect(notice).toHaveTextContent("security/gitleaks (this scan)");
+    expect(notice).toHaveTextContent(/not counted as new or fixed/i);
   });
 });

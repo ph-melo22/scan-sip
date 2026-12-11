@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAsync } from "@/lib/hooks";
 import { type Finding, SEVERITIES, type Severity, isActive } from "@/lib/types";
+import { ScanComparison } from "./ScanComparison";
 import { SeverityCounts } from "./SeverityCounts";
 import {
   Card,
@@ -164,6 +165,8 @@ export function ScanDetailView({ id }: { id: string }) {
               )}
           </Card>
         )}
+
+        {finished && <ScanComparison scan={s} />}
 
         {finished && (
           <section aria-labelledby="findings-h">

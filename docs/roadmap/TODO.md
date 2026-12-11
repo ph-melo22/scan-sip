@@ -57,7 +57,7 @@ Legend: ✅ done · ⬜ open · ⛔ blocked on the maintainer
 | Item | Size | Acceptance |
 |---|---|---|
 | **Cancel a running scan** | M | `POST /scans/{id}/cancel`; process group killed; status `cancelled` persisted; UI button; tests (the status already exists but is never set) |
-| **Scan comparison** (new / fixed / unchanged) using the stable `fingerprint` | M | API + UI diff between two scans of a project |
+| ✅ **Scan comparison** (new / fixed / unchanged) using the stable `fingerprint` | M | API + UI diff between two scans of a project; line shifts reported as unchanged (moved) — see `docs/architecture/overview.md` |
 | **Finding triage**: mark as false positive / accepted risk with a note | M | Persisted per project fingerprint; hidden by default but countable; audit trail |
 | **Export** (JSON and SARIF 2.1.0) | M | Downloadable from the scan page; SARIF validated against the schema |
 | Optional **API token** for non-loopback use | S–M | Off by default; documented; CORS and bind-address guidance |

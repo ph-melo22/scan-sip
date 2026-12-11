@@ -1,6 +1,7 @@
 """Pydantic request/response models for the public API (no absolute host paths)."""
 
 from datetime import datetime
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -73,6 +74,44 @@ class FindingOut(BaseModel):
     fingerprint: str
     meta: dict = Field(serialization_alias="metadata")
     created_at: datetime
+
+
+class FindingChange(StrEnum):
+    NEW = "new"
+    FIXED = "fixed"
+    UNCHANGED = "unchanged"
+
+
+class ComparisonSummary(BaseModel):
+    new: int
+    fixed: int
+    unchanged: int
+    moved: int  # subset of unchanged whose line shifted (see compare.py)
+    engines_compared: list[str]
+    baseline_incomplete_engines: list[str]
+    current_incomplete_engines: list[str]
+    excluded_baseline_findings: int
+    excluded_current_findings: int
+    comparison_complete: bool
+
+
+class ComparisonItemOut(BaseModel):
+    change: FindingChange
+    moved: bool
+    line_shift: int | None
+    baseline_line_start: int | None
+    finding: FindingOut
+
+
+class ScanComparisonOut(BaseModel):
+    baseline_scan_id: str
+    current_scan_id: str
+    project_id: str
+    summary: ComparisonSummary
+    items: list[ComparisonItemOut]
+    total: int
+    limit: int
+    offset: int
 
 
 class Page[T](BaseModel):

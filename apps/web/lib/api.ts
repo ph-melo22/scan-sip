@@ -1,9 +1,11 @@
 import type {
+  ComparisonFilters,
   Finding,
   FindingFilters,
   Page,
   Project,
   Scan,
+  ScanComparison,
   ScanDetail,
 } from "./types";
 
@@ -90,6 +92,18 @@ export const api = {
   listFindings: (scanId: string, f: FindingFilters = {}) =>
     request<Page<Finding>>(
       `/api/v1/scans/${encodeURIComponent(scanId)}/findings${qs({
+        severity: f.severity,
+        engine: f.engine,
+        tool: f.tool,
+        limit: f.limit ?? 50,
+        offset: f.offset,
+      })}`,
+    ),
+  compareScans: (scanId: string, f: ComparisonFilters = {}) =>
+    request<ScanComparison>(
+      `/api/v1/scans/${encodeURIComponent(scanId)}/compare${qs({
+        baseline_id: f.baselineId,
+        change: f.change,
         severity: f.severity,
         engine: f.engine,
         tool: f.tool,

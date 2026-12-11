@@ -30,8 +30,31 @@ SQLite file, and a separate Next.js app. No queues, containers, or external serv
 findings, and engine runs (never to files on disk). Raw scanner output is not stored.
 
 Finding ID = `sha256(scan_id | fingerprint | occurrence)`, where
-`fingerprint = sha256(tool | rule | relative path | line)` is stable across scans (for future
-deduplication/trend features).
+`fingerprint = sha256(tool | rule | relative path | line)` is stable across scans for the _same_
+line, and is used by scan comparison (below).
+
+## Scan comparison (`GET /api/v1/scans/{scan_id}/compare?baseline_id=…`)
+
+Diffs an earlier baseline scan against `{scan_id}` (default baseline: the project's previous scan)
+and classifies findings as **new** (current only), **fixed** (baseline only) or **unchanged**, with
+`change`/`severity`/`engine`/`tool` filters and the usual pagination. Both scans must belong to the
+same project, the baseline must not be newer, and both must be finished
+(`completed`/`completed_with_errors`); violations are `422`/`409`, never an inverted or empty diff.
+
+**How line shifts are handled (design note).** Because the fingerprint includes the line, inserting
+lines above a finding changes its fingerprint, so matching on the fingerprint alone would report a
+moved finding as fixed + new. Matching therefore runs in two passes
+(`apps/api/scan_api/compare.py`): (1) exact fingerprint matches are unchanged; (2) remaining findings
+are grouped by `(tool, rule, relative path)` and paired greedily by smallest absolute line distance
+(deterministic tie-breaks). Pass-2 pairs are unchanged with `moved=true` and a `line_shift`
+(current − baseline line), surfaced in the API/UI rather than hidden. The accepted limitation is
+that pass 2 cannot distinguish "the finding moved" from "fixed, and the same rule fired again
+elsewhere in the file" — nearest-line pairing minimises that risk. Duplicate fingerprints are
+paired one-to-one.
+
+**Incomplete engines.** Only engines that `completed` in _both_ scans are compared. Findings from
+other engines are excluded and counted (`excluded_*_findings`, `comparison_complete=false`), never
+reported as new/fixed — a scanner that was unavailable in one scan must not look clean or fixed.
 
 ## Engine contract
 

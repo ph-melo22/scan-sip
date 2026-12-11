@@ -4,6 +4,15 @@ All notable changes to Scan-SIP are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may include breaking changes).
 
+## [Unreleased]
+
+### Added
+- Scan comparison: `GET /api/v1/scans/{scan_id}/compare` and a "Compare with an earlier scan"
+  section on the scan page diff two scans of the same project into new / fixed / unchanged findings.
+  A finding whose line only shifted is reported as unchanged (moved) with its line shift, and
+  findings from engines that did not complete in both scans are excluded rather than counted as
+  new/fixed.
+
 ## [0.1.0] - 2026-12-11
 
 First public release (early MVP).

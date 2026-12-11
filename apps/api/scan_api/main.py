@@ -8,21 +8,26 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from scan_schemas import Severity
+from scan_schemas import ScanStatus, Severity
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .compare import Change, comparable_runs, diff_findings, partition_comparable
 from .config import VERSION, Settings, get_settings
-from .db import Finding, Project, Scan, init_db, make_engine, make_session_factory
+from .db import EngineRun, Finding, Project, Scan, init_db, make_engine, make_session_factory
 from .orchestrator import ACTIVE, Orchestrator, ScanAlreadyActive
 from .schemas import (
+    ComparisonItemOut,
+    ComparisonSummary,
+    FindingChange,
     FindingOut,
     Health,
     Page,
     ProjectCreate,
     ProjectOut,
+    ScanComparisonOut,
     ScanDetail,
     ScanOut,
 )
@@ -244,6 +249,134 @@ def create_app(
             items=[FindingOut.model_validate(f) for f in rows],
             total=total, limit=limit, offset=offset,
         )  # fmt: skip
+
+    # ---- scan comparison ----------------------------------------------------------
+    finished = (ScanStatus.COMPLETED.value, ScanStatus.COMPLETED_WITH_ERRORS.value)
+
+    @app.get(
+        "/api/v1/scans/{scan_id}/compare",
+        response_model=ScanComparisonOut, response_model_by_alias=True, tags=["scans"],
+    )  # fmt: skip
+    def compare_scans(
+        scan_id: UUID,
+        db: Db,
+        baseline_id: UUID | None = None,
+        change: FindingChange | None = None,
+        severity: Severity | None = None,
+        engine: Annotated[str | None, Query(max_length=64)] = None,
+        tool: Annotated[str | None, Query(max_length=64)] = None,
+        limit: Limit = 50,
+        offset: Offset = 0,
+    ):
+        """Diff *baseline* -> *scan_id* (default baseline: previous scan of the project).
+
+        Matching and line-shift handling: see ``compare.py``. Only engines that
+        completed in both scans are compared; findings from other engines are
+        excluded (counted in the summary), never reported as new/fixed.
+        """
+        current = _scan_or_404(db, scan_id)
+        if baseline_id is None:
+            baseline = db.scalar(
+                select(Scan)
+                .where(
+                    Scan.project_id == current.project_id,
+                    Scan.id != current.id,
+                    Scan.created_at <= current.created_at,
+                )
+                .order_by(Scan.created_at.desc(), Scan.id.desc())
+                .limit(1)
+            )
+            if baseline is None:
+                raise HTTPException(422, "No earlier scan to compare against.")
+        else:
+            baseline = db.get(Scan, str(baseline_id))
+            if baseline is None:
+                raise HTTPException(404, "Baseline scan not found.")
+            if baseline.id == current.id:
+                raise HTTPException(422, "A scan cannot be compared with itself.")
+            if baseline.project_id != current.project_id:
+                raise HTTPException(422, "Both scans must belong to the same project.") from None
+            if baseline.created_at > current.created_at:
+                raise HTTPException(
+                    422, "Baseline scan must be earlier than the scan being compared."
+                ) from None
+        if current.status in ACTIVE or baseline.status in ACTIVE:
+            raise HTTPException(409, "Cannot compare a scan that is still in progress.")
+        if current.status not in finished or baseline.status not in finished:
+            raise HTTPException(422, "Only completed scans can be compared.") from None
+
+        def run_statuses(scan: Scan) -> dict[str, str]:
+            rows = db.scalars(select(EngineRun).where(EngineRun.scan_id == scan.id)).all()
+            return {r.engine: r.status for r in rows}
+
+        base_runs, curr_runs = run_statuses(baseline), run_statuses(current)
+        runs = comparable_runs(base_runs, curr_runs)
+        base_findings = db.scalars(select(Finding).where(Finding.scan_id == baseline.id)).all()
+        curr_findings = db.scalars(select(Finding).where(Finding.scan_id == current.id)).all()
+        base_ok, curr_ok, excl_base, excl_curr = partition_comparable(
+            base_findings, curr_findings, runs
+        )
+        compared = diff_findings(base_ok, curr_ok)
+        counts = {c: sum(1 for x in compared if x.change is c) for c in Change}
+        base_incomplete = sorted(n for n, s in base_runs.items() if s != "completed")
+        curr_incomplete = sorted(n for n, s in curr_runs.items() if s != "completed")
+        engines_compared = (
+            sorted(runs)
+            if runs is not None
+            else sorted({f.tool for f in [*base_findings, *curr_findings]})
+        )
+        summary = ComparisonSummary(
+            new=counts[Change.NEW],
+            fixed=counts[Change.FIXED],
+            unchanged=counts[Change.UNCHANGED],
+            moved=sum(1 for x in compared if x.moved),
+            engines_compared=engines_compared,
+            baseline_incomplete_engines=base_incomplete,
+            current_incomplete_engines=curr_incomplete,
+            excluded_baseline_findings=excl_base,
+            excluded_current_findings=excl_curr,
+            comparison_complete=not base_incomplete and not curr_incomplete,
+        )
+
+        items = compared
+        if change is not None:
+            items = [x for x in items if x.change.value == change.value]
+        if severity is not None:
+            items = [x for x in items if x.finding.severity == severity.value]
+        if engine:
+            items = [x for x in items if x.finding.engine == engine]
+        if tool:
+            items = [x for x in items if x.finding.tool == tool]
+        order = {s.value: i for i, s in enumerate(Severity)}
+        items.sort(
+            key=lambda x: (
+                order.get(x.finding.severity, len(order)),
+                x.finding.file_path,
+                x.finding.line_start or 0,
+                x.finding.id,
+            )
+        )
+        total = len(items)
+        page = items[offset : offset + limit]
+        return ScanComparisonOut(
+            baseline_scan_id=baseline.id,
+            current_scan_id=current.id,
+            project_id=current.project_id,
+            summary=summary,
+            items=[
+                ComparisonItemOut(
+                    change=FindingChange(x.change.value),
+                    moved=x.moved,
+                    line_shift=x.line_shift,
+                    baseline_line_start=x.baseline_line_start,
+                    finding=FindingOut.model_validate(x.finding),
+                )
+                for x in page
+            ],
+            total=total,
+            limit=limit,
+            offset=offset,
+        )
 
     return app
 

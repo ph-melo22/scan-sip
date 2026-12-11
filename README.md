@@ -24,6 +24,7 @@ small number of things and is explicit about what it does not do.
 | Engineering inventory: file count, extensions, TODO/FIXME with locations, large files, skipped files | Implemented |
 | Normalized findings (stable IDs, severity, rule, relative file, line, redacted evidence, remediation) | Implemented |
 | Dashboard: overview, projects, project detail, scan detail with filters | Implemented |
+| Scan comparison: diff two scans of a project into new / fixed / unchanged (line-shift aware) | Implemented |
 | Scan history survives restarts (SQLite) | Implemented |
 | Cancelling a running scan | `not_implemented` (the `cancelled` status exists but is never set) |
 | Bugs/QA, architecture, design-system, DevOps, documentation, observability, AI, governance engines | **Roadmap only** — see [docs/roadmap](docs/roadmap/README.md) |
