@@ -94,11 +94,11 @@ describe("Overview", () => {
   });
 
   it("shows an error with retry when the API is unreachable", async () => {
-    const err = new ApiError(0, "network_error", "Cannot reach the SCAN API.");
+    const err = new ApiError(0, "network_error", "Cannot reach the Scan-SIP API.");
     vi.spyOn(api, "listProjects").mockRejectedValue(err);
     vi.spyOn(api, "listScans").mockRejectedValue(err);
     render(<OverviewView />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the SCAN API.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the Scan-SIP API.");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 });

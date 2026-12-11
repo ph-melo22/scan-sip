@@ -36,7 +36,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(
       0,
       "network_error",
-      "Cannot reach the SCAN API. Check that it is running and that CORS allows this origin.",
+      "Cannot reach the Scan-SIP API. Check that it is running and that CORS allows this origin.",
     );
   }
   if (res.status === 204) return undefined as T;

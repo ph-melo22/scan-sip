@@ -48,7 +48,7 @@ export function ProjectDetailView({ id }: { id: string }) {
   async function remove() {
     if (
       !window.confirm(
-        "Delete this project from SCAN? Its scan history and findings will be removed. Your source files are not touched.",
+        "Delete this project from Scan-SIP? Its scan history and findings will be removed. Your source files are not touched.",
       )
     )
       return;
