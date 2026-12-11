@@ -1,0 +1,14 @@
+name: Feature request
+description: Propose an improvement, engine, or adapter
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not include secrets or proprietary code.
+  - type: textarea
+    id: problem
+    attributes: {label: Problem or goal}
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes: {label: Proposed solution, description: "For engines/adapters: the tool, the findings it would produce, and its failure modes"}

@@ -1,0 +1,20 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste secrets, credentials, or proprietary source code.** Use a minimal synthetic
+        example. For security problems see SECURITY.md instead of opening an issue.
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: "And what you expected"}
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes: {label: Steps to reproduce}
+    validations: {required: true}
+  - type: input
+    id: env
+    attributes: {label: "Environment", description: "OS, Python, Node, Semgrep/Gitleaks versions"}
