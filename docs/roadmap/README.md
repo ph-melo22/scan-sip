@@ -1,6 +1,6 @@
 # Roadmap
 
-Nothing on this page is implemented in v0.1.0. No placeholder packages exist for these engines.
+Nothing on this page is implemented in v0.1.0. The detailed, prioritised work list is in [TODO.md](TODO.md). No placeholder packages exist for these engines.
 
 ## Next milestones (suggested)
 
