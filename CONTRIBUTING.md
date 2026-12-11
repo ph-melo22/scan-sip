@@ -1,0 +1,53 @@
+# Contributing to SCAN
+
+Thanks for helping! Please read the [Code of Conduct](CODE_OF_CONDUCT.md) first.
+
+## Development setup
+
+```bash
+uv sync                               # Python 3.12 + pinned deps
+cd apps/web && npm ci                 # frontend
+```
+
+Run the app as described in the [README](README.md#quick-start). Semgrep and Gitleaks are optional;
+the test suite uses fake executables and does not need them.
+
+## Checks to run before a pull request
+
+```bash
+uv run ruff format . && uv run ruff check .
+uv run pytest
+cd apps/web && npm run typecheck && npm test && npm run build
+```
+
+## Branches, commits, PRs
+
+- Branch from `main`: `feat/<topic>`, `fix/<topic>`, `docs/<topic>`.
+- Conventional-style commits: `feat(api): …`, `fix(security): …`, `test: …`, `docs: …`.
+- Keep PRs small and focused. Describe what changed, why, and how you tested it.
+- Add or update tests for any change to parsers, path/workspace handling, API validation, or scan
+  behavior. Security-sensitive changes need a test that fails without the fix.
+- Update the docs in the same PR. Do not document features that do not exist.
+
+## Project rules that PRs must respect
+
+- Scanned repositories are untrusted: never execute their code, never shell out with interpolated
+  values, never write into them.
+- Never return secret values or absolute host paths through the API.
+- Tool failures are `failed`/`unavailable`, never "clean".
+- No real secrets in fixtures — use clearly fake strings.
+
+## Proposing a new engine or adapter
+
+1. Open a *feature request* describing the tool, the findings it would produce, and its failure
+   modes.
+2. Implement it as an adapter that returns `EngineResult` / `RawFinding`
+   (`packages/schemas`) — see `engines/security/scan_security/adapters/` for the pattern: availability
+   check, safe runner, bounded output, strict parsing, fixture tests (valid, empty, malformed),
+   severity mapping documented in code.
+3. Mark anything unfinished `not_implemented`; do not present it as working.
+
+## Issues
+
+Do not paste secrets or proprietary source code into issues. For vulnerabilities see
+[SECURITY.md](SECURITY.md).
