@@ -1,0 +1,56 @@
+[project]
+name = "scan"
+version = "0.1.0"
+description = "SCAN - Software Intelligence Platform (local-first static analysis dashboard)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Pedro Henrique Melo" }]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.30,<1.0",
+    "pydantic>=2.8,<3.0",
+    "pydantic-settings>=2.4,<3.0",
+    "sqlalchemy>=2.0,<3.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0,<9.0",
+    "httpx>=0.27,<1.0",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "apps/api/scan_api",
+    "engines/security/scan_security",
+    "engines/engineering/scan_engineering",
+    "packages/schemas/scan_schemas",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "engines"]
+pythonpath = [
+    "apps/api",
+    "engines/security",
+    "engines/engineering",
+    "packages/schemas",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "B"]
+"tests/**" = ["S", "B"]
