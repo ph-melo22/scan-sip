@@ -56,9 +56,9 @@ def create_app(
         engine.dispose()
 
     app = FastAPI(
-        title="SCAN API",
+        title="Scan-SIP API",
         version=VERSION,
-        description="SCAN - Software Intelligence Platform (local-first, v0.1.0).",
+        description="Scan-SIP - Software Intelligence Platform (local-first, v0.1.0).",
         lifespan=lifespan,
     )
     app.state.settings = settings
@@ -156,7 +156,7 @@ def create_app(
 
     @app.delete("/api/v1/projects/{project_id}", status_code=204, tags=["projects"])
     def delete_project(project_id: UUID, db: Db):
-        """Deletes the project record and its scans/findings from SCAN's database.
+        """Deletes the project record and its scans/findings from Scan-SIP's database.
         Source files on disk are never touched. Refused (409) while a scan is active."""
         p = _project_or_404(db, project_id)
         if db.scalar(select(Scan.id).where(Scan.project_id == p.id, Scan.status.in_(ACTIVE))):

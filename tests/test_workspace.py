@@ -54,7 +54,7 @@ def test_rejects_missing_workspace(tmp_path):
 
 
 def test_rejects_scan_repository_itself(tmp_path):
-    # A workspace that contains the SCAN repo must still refuse to scan it (or its parents).
+    # A workspace that contains the Scan-SIP repo must still refuse to scan it (or its parents).
     link_ws = tmp_path / "ws"
     link_ws.mkdir()
     (link_ws / "self").symlink_to(SCAN_REPO_ROOT, target_is_directory=True)
