@@ -1,8 +1,10 @@
-# SCAN — Software Intelligence Platform
+# Scan-SIP — Software Intelligence Platform
 
 **Understand. Secure. Improve.**
 
-SCAN is a local-first, open-source tool that inspects a code repository on your machine and shows
+*Scan-SIP* = **S**oftware **I**ntelligence **P**latform.
+
+Scan-SIP is a local-first, open-source tool that inspects a code repository on your machine and shows
 its security and engineering health in a web dashboard. This is **v0.1.0**, an early MVP: it does a
 small number of things and is explicit about what it does not do.
 
@@ -45,7 +47,7 @@ git clone <your-fork-or-this-repo> scan && cd scan
 # 1. Backend
 uv sync                              # creates .venv with pinned deps (uv.lock)
 cp .env.example .env                 # optional; defaults are safe for local use
-mkdir -p ~/scan-workspace            # the only place SCAN is allowed to scan
+mkdir -p ~/scan-workspace            # the only place Scan-SIP is allowed to scan
 uv run uvicorn scan_api.main:app_factory --factory --host 127.0.0.1 --port 8000
 
 # 2. Frontend (new terminal)
@@ -112,7 +114,7 @@ More detail: [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Security model (read this before scanning anything)
 
-- Scanned repositories are **untrusted input**. SCAN never executes project code, build scripts,
+- Scanned repositories are **untrusted input**. Scan-SIP never executes project code, build scripts,
   package lifecycle scripts or containers from them, and never modifies the scanned files.
 - Scanning is restricted to the workspace; `..`, absolute paths, and symlinks that escape the
   workspace are rejected, and the path is re-validated at scan time.
@@ -125,7 +127,7 @@ More detail: [docs/architecture/overview.md](docs/architecture/overview.md).
 - The API has **no authentication** and is meant for `127.0.0.1` only. Do not expose it to a network.
 
 **Limitations:** process isolation is hygiene, not a sandbox — scanners run as your user, and a
-vulnerability in Semgrep or Gitleaks while parsing hostile files is not mitigated by SCAN. Redaction
+vulnerability in Semgrep or Gitleaks while parsing hostile files is not mitigated by Scan-SIP. Redaction
 is heuristic and may miss unusual secret formats. See [SECURITY.md](SECURITY.md).
 
 ## Development
@@ -152,7 +154,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.
 
 ## Roadmap
 
-See [docs/roadmap/README.md](docs/roadmap/README.md).
+See [docs/roadmap/README.md](docs/roadmap/README.md) for the vision and
+[docs/roadmap/TODO.md](docs/roadmap/TODO.md) for the detailed, prioritised list of what still needs to be done.
 
 ## License
 

@@ -1,13 +1,13 @@
 # Architecture overview (v0.1.0)
 
-SCAN is a **modular monolith**: one FastAPI process (with a background worker thread per scan), one
+Scan-SIP is a **modular monolith**: one FastAPI process (with a background worker thread per scan), one
 SQLite file, and a separate Next.js app. No queues, containers, or external services.
 
 ## Request / scan flow
 
 1. `POST /api/v1/projects` — `workspace.resolve_project_path()` validates the *relative* path:
    rejects empty/absolute/`~`/`..`/NUL, resolves symlinks (`strict`), requires the result to remain
-   inside the workspace, rejects the workspace root and the SCAN repository itself. The canonical
+   inside the workspace, rejects the workspace root and the Scan-SIP repository itself. The canonical
    path is stored internally; API responses expose only the relative path.
 2. `POST /api/v1/projects/{id}/scans` — `Orchestrator.create_scan` (guarded by a lock) refuses a
    second queued/running scan for the same project (409), persists `queued`, and starts a daemon

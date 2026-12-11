@@ -1,4 +1,4 @@
-# Contributing to SCAN
+# Contributing to Scan-SIP
 
 Thanks for helping! Please read the [Code of Conduct](CODE_OF_CONDUCT.md) first.
 
