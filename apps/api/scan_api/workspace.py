@@ -7,7 +7,7 @@ symlink resolution.
 
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-# Root of the SCAN repository itself (apps/api/scan_api/workspace.py -> repo root).
+# Root of the Scan-SIP repository itself (apps/api/scan_api/workspace.py -> repo root).
 SCAN_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -21,7 +21,7 @@ def resolve_project_path(workspace: Path, relative: str) -> Path:
     Raises WorkspaceError (with a message safe to show to API clients and no
     host paths) when the path is empty, absolute, contains traversal or NUL
     bytes, does not exist, is not a directory, escapes the workspace through a
-    symlink, or is the workspace / the SCAN repository itself.
+    symlink, or is the workspace / the Scan-SIP repository itself.
     """
     if not isinstance(relative, str) or not relative.strip():
         raise WorkspaceError("Path must not be empty.")
@@ -56,7 +56,7 @@ def resolve_project_path(workspace: Path, relative: str) -> Path:
     if not resolved.is_dir():
         raise WorkspaceError("Path is not a directory.")
     if resolved == SCAN_REPO_ROOT or SCAN_REPO_ROOT.is_relative_to(resolved):
-        raise WorkspaceError("The SCAN repository itself cannot be scanned.")
+        raise WorkspaceError("The Scan-SIP repository itself cannot be scanned.")
     return resolved
 
 

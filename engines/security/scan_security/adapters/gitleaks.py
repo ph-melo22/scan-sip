@@ -1,4 +1,4 @@
-"""Gitleaks adapter. Secret values are never read into SCAN results."""
+"""Gitleaks adapter. Secret values are never read into Scan-SIP results."""
 
 import json
 import tempfile

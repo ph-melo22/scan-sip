@@ -1,4 +1,4 @@
-"""Shared contracts between SCAN engines and the API."""
+"""Shared contracts between Scan-SIP engines and the API."""
 
 from enum import StrEnum
 
