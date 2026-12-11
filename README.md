@@ -1,0 +1,161 @@
+# SCAN — Software Intelligence Platform
+
+**Understand. Secure. Improve.**
+
+SCAN is a local-first, open-source tool that inspects a code repository on your machine and shows
+its security and engineering health in a web dashboard. This is **v0.1.0**, an early MVP: it does a
+small number of things and is explicit about what it does not do.
+
+> **Status:** early MVP. Not production-ready, not a security certification.
+> A scan with no findings does **not** mean a project is secure.
+
+## What v0.1.0 does
+
+| Capability | Status |
+|---|---|
+| Register a local project (path inside a configured workspace) | Implemented |
+| Run a scan in the background; status persisted (`queued` → `running` → final) | Implemented |
+| **Semgrep** static analysis (if the `semgrep` executable is installed) | Implemented; tested against Semgrep 1.189 |
+| **Gitleaks** secret detection (if the `gitleaks` executable is installed) | Implemented; tested with fake executables and fixtures only (not yet against a real Gitleaks binary) |
+| Engineering inventory: file count, extensions, TODO/FIXME with locations, large files, skipped files | Implemented |
+| Normalized findings (stable IDs, severity, rule, relative file, line, redacted evidence, remediation) | Implemented |
+| Dashboard: overview, projects, project detail, scan detail with filters | Implemented |
+| Scan history survives restarts (SQLite) | Implemented |
+| Cancelling a running scan | `not_implemented` (the `cancelled` status exists but is never set) |
+| Bugs/QA, architecture, design-system, DevOps, documentation, observability, AI, governance engines | **Roadmap only** — see [docs/roadmap](docs/roadmap/README.md) |
+
+A missing scanner is reported as **`unavailable`**, never as a clean result. If any engine is
+unavailable or failed, the scan finishes as `completed_with_errors` and the UI says so.
+
+## Requirements
+
+- macOS or Linux. Developed and tested on macOS (arm64). Windows is **not supported** (process-group
+  handling in the scanner runner is POSIX-only).
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
+- Node.js 22+ and npm
+- Optional scanners (without them those engines show as `unavailable`):
+  - [Semgrep](https://semgrep.dev/docs/getting-started/) — e.g. `uv tool install semgrep`
+  - [Gitleaks](https://github.com/gitleaks/gitleaks) — e.g. `brew install gitleaks`
+
+## Quick start
+
+```bash
+git clone <your-fork-or-this-repo> scan && cd scan
+
+# 1. Backend
+uv sync                              # creates .venv with pinned deps (uv.lock)
+cp .env.example .env                 # optional; defaults are safe for local use
+mkdir -p ~/scan-workspace            # the only place SCAN is allowed to scan
+uv run uvicorn scan_api.main:app_factory --factory --host 127.0.0.1 --port 8000
+
+# 2. Frontend (new terminal)
+cd apps/web
+npm ci
+npm run dev                          # http://localhost:3000
+```
+
+Open **http://localhost:3000** (use `localhost`, which is the CORS origin allowed by default; if you
+prefer `127.0.0.1`, add it to `SCAN_CORS_ORIGINS`). API docs are at http://127.0.0.1:8000/docs.
+
+### Run your first scan
+
+1. Copy a project into the workspace: `cp -R ~/code/my-app ~/scan-workspace/my-app`.
+2. In the UI go to **Projects → Add project**, enter a name and the path **relative to the
+   workspace** (`my-app`).
+3. Open the project and click **Start scan**. The scan page updates until it finishes.
+
+Or with `curl`:
+
+```bash
+curl -X POST localhost:8000/api/v1/projects -H 'content-type: application/json' \
+     -d '{"name":"My app","path":"my-app"}'
+curl -X POST localhost:8000/api/v1/projects/<project_id>/scans
+curl localhost:8000/api/v1/scans/<scan_id>
+curl "localhost:8000/api/v1/scans/<scan_id>/findings?severity=high"
+```
+
+## Configuration
+
+Environment variables (prefix `SCAN_`; see [.env.example](.env.example)). Settings are validated at
+startup.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SCAN_ENV` | `development` | CORS is enabled only when `development` |
+| `SCAN_API_HOST` / `SCAN_API_PORT` | `127.0.0.1` / `8000` | Informational; pass the same values to `uvicorn` (`--host/--port`). Keep the host on loopback. |
+| `SCAN_DATABASE_URL` | `sqlite:///./scan.db` | SQLite file (git-ignored). Schema is created at startup; there are no migrations yet |
+| `SCAN_WORKSPACE` | `~/scan-workspace` | Only directories inside this folder can be registered/scanned. Change it to scan elsewhere. |
+| `SCAN_MAX_FILE_SIZE_BYTES` | `1048576` | Files above this are skipped (still reported as *large* if text) |
+| `SCAN_MAX_FILES` | `20000` | Eligible-file cap for the inventory |
+| `SCAN_MAX_SCAN_SECONDS` | `300` | Total time budget per scan |
+| `SCAN_LARGE_FILE_BYTES` | `512000` | Threshold for the large-file finding |
+| `SCAN_CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed origins (development only) |
+| `SCAN_SEMGREP_CONFIG` | `p/default` | Semgrep ruleset. `p/default` is **downloaded from the Semgrep registry** (rules only; metrics are off and no source is uploaded). Point it at a local rules file/dir for fully offline use. |
+
+The frontend reads `NEXT_PUBLIC_SCAN_API_URL` (default `http://127.0.0.1:8000`) at build/start time.
+
+## Architecture
+
+A modular monolith: a Next.js app talks to a FastAPI app; engines are plain Python packages
+called in-process; results go to SQLite.
+
+```
+Browser → Next.js (apps/web) → FastAPI (apps/api/scan_api)
+                                 ├─ workspace.py   path boundary
+                                 ├─ orchestrator   status transitions, background thread
+                                 ├─ engines/security      semgrep + gitleaks adapters
+                                 └─ engines/engineering   inventory, TODO/FIXME, large files
+                               → SQLite (projects, scans, findings, engine_runs)
+```
+
+More detail: [docs/architecture/overview.md](docs/architecture/overview.md).
+
+## Security model (read this before scanning anything)
+
+- Scanned repositories are **untrusted input**. SCAN never executes project code, build scripts,
+  package lifecycle scripts or containers from them, and never modifies the scanned files.
+- Scanning is restricted to the workspace; `..`, absolute paths, and symlinks that escape the
+  workspace are rejected, and the path is re-validated at scan time.
+- External scanners run with argument arrays (no shell), a timeout, bounded output, a minimal
+  environment, and `HOME`/cache/temp redirected to a throw-away directory.
+- Secret values are never returned: Gitleaks output is parsed without reading `Secret`/`Match`,
+  and evidence from other tools is redacted on a best-effort basis.
+- No source code or results are sent to any AI provider. (The only network use is Semgrep fetching
+  rules when using the default registry ruleset.)
+- The API has **no authentication** and is meant for `127.0.0.1` only. Do not expose it to a network.
+
+**Limitations:** process isolation is hygiene, not a sandbox — scanners run as your user, and a
+vulnerability in Semgrep or Gitleaks while parsing hostile files is not mitigated by SCAN. Redaction
+is heuristic and may miss unusual secret formats. See [SECURITY.md](SECURITY.md).
+
+## Development
+
+```bash
+uv run pytest                        # backend + engines
+uv run ruff check . && uv run ruff format --check .
+cd apps/web && npm test && npm run typecheck && npm run build
+```
+
+Repo layout: `apps/api`, `apps/web`, `engines/security`, `engines/engineering`, `packages/schemas`,
+`tests/`, `docs/`. Roadmap engines intentionally have no code yet.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## Known limitations
+
+- Single-process, in-memory scheduling: scans interrupted by a restart are marked `failed`.
+- One active scan per project; no cancellation.
+- Engineering metrics are an inventory, **not** a maintainability or technical-debt score.
+- No severity score; severities come from tools via a documented mapping (`unknown` when absent —
+  Gitleaks provides none).
+- TODO/FIXME findings are capped at 500 per scan (totals are still counted).
+
+## Roadmap
+
+See [docs/roadmap/README.md](docs/roadmap/README.md).
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE).
+
+Copyright 2026 Pedro Henrique Melo.
