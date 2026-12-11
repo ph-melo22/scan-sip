@@ -10,7 +10,7 @@ analysis was performed.
 
 ## Severity mapping
 
-| Tool value | SCAN severity |
+| Tool value | Scan-SIP severity |
 |---|---|
 | Semgrep `ERROR` / `CRITICAL` / `HIGH` | `high` / `critical` / `high` |
 | Semgrep `WARNING` / `MEDIUM` | `medium` |
@@ -28,7 +28,7 @@ allow-list of metadata (confidence, category, CWE/OWASP, first reference).
 - Evidence is the first line of the match, **redacted** (assignments to secret-like names, bearer
   tokens, well-known token prefixes, long random tokens, private-key headers) and capped at 200
   characters. Semgrep returns `"requires login"` instead of code without an account; in that case
-  SCAN reads the single flagged line from the project file (read-only, size-bounded, never through
+  Scan-SIP reads the single flagged line from the project file (read-only, size-bounded, never through
   symlinks) and redacts it.
 - Gitleaks `Secret`, `Match`, and `Line` fields are never read.
 - Results whose path is outside the project are discarded and counted in the engine message.

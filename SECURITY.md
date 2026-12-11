@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-SCAN is pre-1.0. Only the latest release (currently `0.1.x`) and the `main` branch receive security
+Scan-SIP is pre-1.0. Only the latest release (currently `0.1.x`) and the `main` branch receive security
 fixes.
 
 ## Reporting a vulnerability
@@ -37,15 +37,15 @@ Known limitations (not vulnerabilities by themselves):
 - The API has **no authentication** and is designed for `127.0.0.1` only. Exposing it to a network
   is unsupported.
 - Process isolation is hygiene, not a sandbox: Semgrep/Gitleaks run as the current user. A bug in
-  those tools triggered by a hostile repository is out of SCAN's control. Report it upstream.
+  those tools triggered by a hostile repository is out of Scan-SIP's control. Report it upstream.
 - The workspace path is validated at registration and again when a scan starts, but not continuously:
   a directory swapped for a symlink *during* a scan is a time-of-check/time-of-use gap in the external
-  scanners (SCAN's own traversal never follows symlinks and only opens regular files).
+  scanners (Scan-SIP's own traversal never follows symlinks and only opens regular files).
 - Secret redaction in evidence is heuristic.
 - The default Semgrep ruleset is fetched from the Semgrep registry over the network.
 - Not a multi-tenant or hardened service.
 
 ## Handling of scanned code
 
-SCAN never executes scanned code, never uploads source or results to third parties (other than
+Scan-SIP never executes scanned code, never uploads source or results to third parties (other than
 Semgrep downloading rules), and does not store raw scanner output.
