@@ -37,5 +37,7 @@ allow-list of metadata (confidence, category, CWE/OWASP, first reference).
 ## Test status
 
 Parsers: fixtures for valid, empty, malformed, and out-of-project output. Adapters: fake executables
-for success, non-zero exit, timeout, malformed output, and missing tool. Semgrep additionally
-validated by hand against Semgrep 1.189.0. **Gitleaks has not been run against a real binary yet.**
+for success, non-zero exit, timeout, malformed output, and missing tool. Both tools have also been run
+for real through the full pipeline: Semgrep 1.189.0 and Gitleaks 8.30.1 against
+`examples/vulnerable-demo` (secret values confirmed absent from results). These real-binary runs were
+done by hand; CI does not install the scanners yet.
