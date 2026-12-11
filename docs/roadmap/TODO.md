@@ -11,7 +11,7 @@ Legend: ✅ done · ⬜ open · ⛔ blocked on the maintainer
 
 | # | Decision | Why it matters |
 |---|---|---|
-| D1 | ⛔ **Rename the GitHub repository** from `scan` to `scan-sip`? | The repo URL is still `github.com/ph-melo22/scan`. GitHub redirects after a rename, but links in `SECURITY.md` and the README should be updated at the same time. Do it **before** announcing. |
+| D1 | ✅ **Repository renamed** to `scan-sip` (the old `scan` URL redirects). | Done. |
 | D2 | ⛔ **Check the name "Scan-SIP" for conflicts** (GitHub, PyPI, npm, domain, trademarks). | "SCAN" is generic; "Scan-SIP" is better but "SIP" also means *Session Initiation Protocol* in networking, which may confuse searches. Consider the tagline "Software Intelligence Platform" in every title. |
 | D3 | ⛔ **Commit e-mail** — keep the personal address in public history, or switch to the GitHub `noreply` address? | Switching later requires rewriting history. Best decided before the first announcement. |
 | D4 | ⛔ **Grant the `workflow` scope** (`gh auth refresh -h github.com -s workflow`) so the CI commit can be pushed. | CI exists locally (`.github/workflows`) but has never run on GitHub. |

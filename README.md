@@ -66,7 +66,7 @@ Then start the API and the web app (see [Quick start](#quick-start)), add the pr
 ## Quick start
 
 ```bash
-git clone <your-fork-or-this-repo> scan && cd scan
+git clone https://github.com/ph-melo22/scan-sip.git && cd scan-sip
 
 # 1. Backend
 uv sync                              # creates .venv with pinned deps (uv.lock)

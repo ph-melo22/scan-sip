@@ -29,4 +29,4 @@ First public release (early MVP).
 - Tested on macOS; Linux expected; Windows unsupported.
 - Semgrep's default ruleset is downloaded from the Semgrep registry (rules only).
 
-[0.1.0]: https://github.com/ph-melo22/scan/releases/tag/v0.1.0
+[0.1.0]: https://github.com/ph-melo22/scan-sip/releases/tag/v0.1.0

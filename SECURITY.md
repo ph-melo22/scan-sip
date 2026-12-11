@@ -10,7 +10,7 @@ fixes.
 **Please do not open a public issue for security problems.**
 
 Use GitHub's private vulnerability reporting: repository **Security → Report a vulnerability**
-(https://github.com/ph-melo22/scan/security/advisories/new).
+(https://github.com/ph-melo22/scan-sip/security/advisories/new).
 
 Include: affected version/commit, a description, reproduction steps, and the impact you expect.
 **Never include real secrets, credentials, or sensitive/proprietary source code in a report** — use
