@@ -22,7 +22,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <header className="border-b border-border bg-surface/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link href="/" className="flex items-baseline gap-2">
-            <span className="font-mono text-lg font-bold tracking-[0.25em] text-accent">SCAN</span>
+            <span className="font-mono text-lg font-bold tracking-[0.15em] text-accent">Scan-SIP</span>
             <span className="hidden text-xs text-muted sm:inline">Understand. Secure. Improve.</span>
           </Link>
           <nav aria-label="Main" className="flex gap-1">

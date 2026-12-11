@@ -4,7 +4,7 @@ import { Shell } from "@/components/Shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SCAN — Software Intelligence Platform",
+  title: "Scan-SIP — Software Intelligence Platform",
   description: "Understand. Secure. Improve. Local-first static analysis dashboard.",
 };
 
