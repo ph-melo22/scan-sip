@@ -23,13 +23,13 @@ Legend: ✅ done · ⬜ open · ⛔ blocked on the maintainer
 | Status | Item | Size | Done when |
 |---|---|---|---|
 | ⬜ | Push CI workflows and get both green | S | Python + Web workflows pass on `main`; fix anything Linux-specific that fails |
-| ⬜ | **Screenshots** in README (overview, scan detail with findings, "analysis incomplete" notice) | S | Images stored under `docs/assets/`, referenced from README, taken from a sample project (no personal paths/data) |
-| ⬜ | **Sample project** with intentional, fake vulnerabilities and fake secrets (`examples/vulnerable-demo/`) | S | A newcomer can copy it into the workspace and see real findings in < 2 minutes; fake secrets assembled so GitHub push protection does not flag them |
-| ⬜ | **Logo + favicon** (SVG; light/dark friendly) | S–M | `docs/assets/logo.svg`, `apps/web/app/icon.svg`, used in README header and the UI header |
-| ⬜ | **Social preview image** (1280×640) | S | Uploaded in repo Settings → Social preview |
-| ⬜ | `CHANGELOG.md` + **tag and GitHub Release `v0.1.0`** | S | Release notes list capabilities *and* limitations, same wording as the README |
+| ✅ | **Screenshots** in README (overview, scan detail with findings, "analysis incomplete" notice) | S | Images stored under `docs/assets/`, referenced from README, taken from a sample project (no personal paths/data) |
+| ✅ | **Sample project** with intentional, fake vulnerabilities and fake secrets (`examples/vulnerable-demo/`) | S | A newcomer can copy it into the workspace and see real findings in < 2 minutes; fake secrets assembled so GitHub push protection does not flag them |
+| ✅ | **Logo + favicon** (SVG; light/dark friendly) | S–M | `docs/assets/logo.svg`, `apps/web/app/icon.svg`, used in README header and the UI header |
+| ⛔ | **Social preview image** (1280×640) | S | Image is at `docs/assets/social-preview.png`; GitHub has no API for it, so upload it manually in repo Settings → Social preview |
+| ✅ | `CHANGELOG.md` + **tag and GitHub Release `v0.1.0`** | S | Release notes list capabilities *and* limitations, same wording as the README |
 | ⬜ | Short **demo GIF/video** of the register → scan → findings flow | S | Linked from README |
-| ⬜ | Run **Gitleaks for real** (never exercised against a real binary) | S | Adapter run against Gitleaks ≥ 8.x on a fixture repo; fix any report-format differences; add a CI job that installs it, or document manual verification; update the README row from "fake executables only" |
+| ✅ | Run **Gitleaks for real** | S | Done by hand against Gitleaks 8.30.1 (3 findings on the demo, values redacted). Still open: a CI job that installs Semgrep/Gitleaks so this is checked automatically |
 | ⬜ | Verify the **quick start on a clean machine/container** | S | Following the README literally works on macOS and Ubuntu |
 | ⬜ | Enable GitHub **Discussions** (optional) and add `good first issue` labels + 5–8 starter issues drawn from sections 2–4 | S | Issues created and labelled |
 | ✅ | License (Apache-2.0), Code of Conduct, Security policy, Contributing guide, issue/PR templates | — | In the repo; private vulnerability reporting enabled |

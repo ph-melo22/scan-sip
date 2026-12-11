@@ -1,4 +1,6 @@
-# Scan-SIP — Software Intelligence Platform
+<p align="center"><img src="docs/assets/logo.svg" width="88" alt="Scan-SIP logo"></p>
+
+<h1 align="center">Scan-SIP — Software Intelligence Platform</h1>
 
 **Understand. Secure. Improve.**
 
@@ -18,7 +20,7 @@ small number of things and is explicit about what it does not do.
 | Register a local project (path inside a configured workspace) | Implemented |
 | Run a scan in the background; status persisted (`queued` → `running` → final) | Implemented |
 | **Semgrep** static analysis (if the `semgrep` executable is installed) | Implemented; tested against Semgrep 1.189 |
-| **Gitleaks** secret detection (if the `gitleaks` executable is installed) | Implemented; tested with fake executables and fixtures only (not yet against a real Gitleaks binary) |
+| **Gitleaks** secret detection (if the `gitleaks` executable is installed) | Implemented; tested against Gitleaks 8.30.1, and with fake executables and fixtures |
 | Engineering inventory: file count, extensions, TODO/FIXME with locations, large files, skipped files | Implemented |
 | Normalized findings (stable IDs, severity, rule, relative file, line, redacted evidence, remediation) | Implemented |
 | Dashboard: overview, projects, project detail, scan detail with filters | Implemented |
@@ -28,6 +30,28 @@ small number of things and is explicit about what it does not do.
 
 A missing scanner is reported as **`unavailable`**, never as a clean result. If any engine is
 unavailable or failed, the scan finishes as `completed_with_errors` and the UI says so.
+
+## Screenshots
+
+Scan of the bundled [`examples/vulnerable-demo`](examples/vulnerable-demo) project with Semgrep 1.189 and
+Gitleaks 8.30.1 installed (secret values are never shown):
+
+![Scan detail with engines, severity counts and findings](docs/assets/scan-detail.png)
+
+| Finding detail (evidence redacted) | Missing scanners are never reported as "clean" |
+|---|---|
+| ![Finding detail panel](docs/assets/finding-detail.png) | ![Analysis incomplete notice](docs/assets/scan-incomplete.png) |
+
+![Overview with scan history](docs/assets/overview.png)
+
+## Try it in two minutes
+
+```bash
+mkdir -p ~/scan-workspace && cp -R examples/vulnerable-demo ~/scan-workspace/
+```
+
+Then start the API and the web app (see [Quick start](#quick-start)), add the project
+`vulnerable-demo`, and click **Start scan**. The demo is intentionally insecure and uses fake values only.
 
 ## Requirements
 
