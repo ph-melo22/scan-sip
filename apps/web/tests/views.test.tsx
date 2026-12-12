@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import axe from "axe-core";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OverviewView } from "@/components/OverviewView";
@@ -298,5 +299,58 @@ describe("Scan detail: cancel, export and comparison", () => {
     render(<ScanDetailView id={scanBase.id} />);
     await screen.findByRole("link", { name: "Export SARIF" });
     expect(screen.queryByTestId("scan-diff")).not.toBeInTheDocument();
+  });
+});
+
+
+describe("Accessibility (axe, jsdom)", () => {
+  // jsdom has no layout/colours, so contrast is checked by scripts/axe-audit.mjs in real Chrome.
+  const audit = async (el: HTMLElement) =>
+    (await axe.run(el, { rules: { "color-contrast": { enabled: false } } })).violations.map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+    );
+
+  beforeEach(() => {
+    vi.spyOn(api, "getScanDiff").mockRejectedValue(new ApiError(404, "http_error", "none"));
+  });
+
+  it("scan detail page has no violations (findings table, filters, finding panel)", async () => {
+    vi.spyOn(api, "getScan").mockResolvedValue(detail());
+    vi.spyOn(api, "listFindings").mockResolvedValue(page([finding]));
+    const { container } = render(<ScanDetailView id={scanBase.id} />);
+    await userEvent.click(await screen.findByRole("button", { name: "eval-detected" }));
+    expect(await audit(container)).toEqual([]);
+  });
+
+  it("incomplete-analysis notice and comparison panel have no violations", async () => {
+    vi.spyOn(api, "getScan").mockResolvedValue(
+      detail({
+        status: "completed_with_errors",
+        engine_runs: [
+          {
+            engine: "security/gitleaks",
+            status: "unavailable",
+            tool_version: null,
+            duration_ms: 1,
+            finding_count: 0,
+            message: "gitleaks is not installed.",
+          },
+        ],
+        summary: { total_findings: 0, severity_counts: {}, analysis_complete: false },
+      }),
+    );
+    vi.spyOn(api, "listFindings").mockResolvedValue(page([]));
+    vi.spyOn(api, "getScanDiff").mockResolvedValue({
+      scan_id: scanBase.id,
+      base_scan_id: "x",
+      comparable: false,
+      counts: { new: 1, fixed: 1, unchanged: 2 },
+      new: [finding],
+      fixed: [finding],
+      truncated: false,
+    });
+    const { container } = render(<ScanDetailView id={scanBase.id} />);
+    await screen.findByTestId("scan-diff");
+    expect(await audit(container)).toEqual([]);
   });
 });

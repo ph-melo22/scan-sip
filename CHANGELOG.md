@@ -7,6 +7,10 @@ All notable changes to Scan-SIP are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Accessibility audit and fixes** (axe-core in real Chrome, desktop and 375 px): primary-button
+  contrast raised to AA, link names now contain their visible text, links in text are underlined, no
+  horizontal overflow on any page, findings table shows file/line/tool under the rule on narrow
+  screens. `npm run a11y` repeats the audit; axe also runs in the unit tests.
 - **Database migrations (Alembic)**, applied automatically at startup. A database created by v0.1.x is
   stamped as the baseline revision in place (no data is touched); `tests/test_migrations.py` covers
   fresh installs, upgrading a v0.1.x database and model/migration drift.

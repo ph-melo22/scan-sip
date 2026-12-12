@@ -43,8 +43,8 @@ Legend: ✅ done · ⬜ open · ⛔ blocked on the maintainer
 | ✅ Alembic migrations | M | Done (unreleased): baseline `0001`, v0.1.x databases are stamped in place, drift test in CI |
 | End-to-end browser tests (Playwright) | M | Register → scan → findings flow against the real API with fake scanner executables |
 | ✅ Test on Linux in CI with and without Semgrep installed | S | Done: `test` job runs without the scanners (`unavailable` paths), `integration` job runs with both |
-| Frontend accessibility audit (axe) | S | No serious violations; keyboard-only walkthrough of all four pages |
-| Responsive/mobile review of the findings table | S | Usable at 375 px width |
+| ✅ Frontend accessibility audit (axe) | S | Done: 0 violations in real Chrome (WCAG 2.2 AA + best practices). Still open: a manual keyboard-only and screen-reader walkthrough |
+| ✅ Responsive/mobile review of the findings table | S | Done: no horizontal overflow at 375 px; location shown under the rule |
 | Load/limits test with a large repository | M | Confirms `SCAN_MAX_FILES`, size and time limits behave; memory stays bounded |
 | Coverage report in CI (no badge until real) | S | Report published as an artifact |
 | Dependabot / dependency update policy | S | Only enable with a correct config for `uv`/pip, npm and GitHub Actions |

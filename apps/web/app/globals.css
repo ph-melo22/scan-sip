@@ -8,7 +8,7 @@
   --color-text: #e6ebf5;
   --color-muted: #93a1bd;
   --color-accent: #38bdf8;
-  --color-accent-strong: #0ea5e9;
+  --color-accent-strong: #0369a1; /* white text on it: 5.9:1 (WCAG AA) */
   --color-danger: #fb7185;
   --color-warn: #fbbf24;
   --color-ok: #4ade80;

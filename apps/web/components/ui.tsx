@@ -11,7 +11,10 @@ export function Card({
   ...rest
 }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <section className={cn("rounded-lg border border-border bg-surface p-4", className)} {...rest}>
+    <section
+      className={cn("min-w-0 rounded-lg border border-border bg-surface p-4", className)}
+      {...rest}
+    >
       {children}
     </section>
   );

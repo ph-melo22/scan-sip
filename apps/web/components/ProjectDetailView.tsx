@@ -70,7 +70,7 @@ export function ProjectDetailView({ id }: { id: string }) {
         title={project.data.name}
         subtitle={
           <>
-            <Link href="/projects" className="text-accent hover:underline">
+            <Link href="/projects" className="text-accent underline underline-offset-2">
               Projects
             </Link>{" "}
             / <span className="font-mono">{project.data.relative_path}</span>
@@ -98,7 +98,7 @@ export function ProjectDetailView({ id }: { id: string }) {
         </p>
       )}
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Card aria-labelledby="latest-scan">
           <h2 id="latest-scan" className="mb-3 text-sm font-semibold">
             Latest scan

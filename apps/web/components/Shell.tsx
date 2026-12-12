@@ -49,7 +49,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </span>
         </div>
       </header>
-      <main id="main" className="mx-auto max-w-6xl px-4 py-8">
+      <main id="main" className="mx-auto min-w-0 max-w-6xl px-4 py-8">
         {children}
       </main>
     </div>

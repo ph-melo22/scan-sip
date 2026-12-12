@@ -42,7 +42,7 @@ export function OverviewView() {
           Register a directory inside your scan workspace, then run a scan to see findings here.
         </EmptyState>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Card aria-label="Registered projects">
               <p className="text-xs uppercase tracking-wide text-muted">Registered projects</p>

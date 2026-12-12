@@ -76,7 +76,7 @@ export function ScanDetailView({ id }: { id: string }) {
         title="Scan"
         subtitle={
           <>
-            <Link href={`/projects/${s.project_id}`} className="text-accent hover:underline">
+            <Link href={`/projects/${s.project_id}`} className="text-accent underline underline-offset-2">
               {s.project_name ?? "Project"}
             </Link>{" "}
             · started {formatDate(s.started_at ?? s.created_at)} · duration{" "}
@@ -144,7 +144,7 @@ export function ScanDetailView({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <section aria-labelledby="engines">
           <h2 id="engines" className="mb-2 text-sm font-semibold">
             Engines
@@ -253,15 +253,15 @@ export function ScanDetailView({ id }: { id: string }) {
               <Loading label="Loading findings…" />
             ) : findings.data && findings.data.items.length > 0 ? (
               <div className="grid gap-4 lg:grid-cols-[1fr_24rem]">
-                <Card className="overflow-x-auto p-0">
+                <Card className="relative overflow-x-auto p-0">
                   <table className="w-full text-left text-sm">
                     <caption className="sr-only">Findings</caption>
                     <thead className="text-xs uppercase tracking-wide text-muted">
                       <tr>
                         <th className="px-3 py-2 font-medium">Severity</th>
                         <th className="px-3 py-2 font-medium">Rule</th>
-                        <th className="px-3 py-2 font-medium">Location</th>
-                        <th className="px-3 py-2 font-medium">Tool</th>
+                        <th className="hidden px-3 py-2 font-medium sm:table-cell">Location</th>
+                        <th className="hidden px-3 py-2 font-medium sm:table-cell">Tool</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -273,7 +273,7 @@ export function ScanDetailView({ id }: { id: string }) {
                           <td className="px-3 py-2">
                             <SeverityBadge severity={f.severity} />
                           </td>
-                          <td className="max-w-64 px-3 py-2">
+                          <td className="max-w-64 px-3 py-2 sm:max-w-80">
                             <button
                               type="button"
                               onClick={() => setSelected(f)}
@@ -283,12 +283,17 @@ export function ScanDetailView({ id }: { id: string }) {
                             >
                               {f.title}
                             </button>
+                            {/* narrow screens: the Location/Tool columns are hidden, show it here */}
+                            <span className="mt-0.5 block truncate font-mono text-xs text-muted sm:hidden">
+                              {f.file_path}
+                              {f.line_start ? `:${f.line_start}` : ""} · {f.tool}
+                            </span>
                           </td>
-                          <td className="px-3 py-2 font-mono text-xs text-muted">
+                          <td className="hidden px-3 py-2 font-mono text-xs text-muted sm:table-cell">
                             {f.file_path}
                             {f.line_start ? `:${f.line_start}` : ""}
                           </td>
-                          <td className="px-3 py-2 text-muted">{f.tool}</td>
+                          <td className="hidden px-3 py-2 text-muted sm:table-cell">{f.tool}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -20,6 +20,14 @@ uv run pytest
 cd apps/web && npm run typecheck && npm test && npm run build
 ```
 
+UI changes also need the real-browser accessibility audit (axe-core in Chrome at 1280 px and 375 px;
+fails on any WCAG 2.x A/AA violation, colour contrast included, or horizontal overflow). With the API
+and `npm run dev` running:
+
+```bash
+cd apps/web && npm run a11y -- '[{"name":"overview","url":"http://localhost:3000/"}]'
+```
+
 ## Changing the database schema
 
 Models live in `apps/api/scan_api/db.py`; the schema is managed by Alembic. After editing a model,

@@ -4,7 +4,7 @@ import { StatusBadge, formatDate, formatDuration } from "./ui";
 
 export function ScanTable({ scans, showProject = true }: { scans: Scan[]; showProject?: boolean }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Scans</caption>
         <thead className="text-xs uppercase tracking-wide text-muted">
@@ -33,7 +33,7 @@ export function ScanTable({ scans, showProject = true }: { scans: Scan[]; showPr
                 <Link
                   href={`/scans/${s.id}`}
                   className="text-accent hover:underline"
-                  aria-label={`Open scan from ${formatDate(s.started_at ?? s.created_at)}`}
+                  aria-label={`View scan from ${formatDate(s.started_at ?? s.created_at)}`}
                 >
                   View
                 </Link>
