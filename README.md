@@ -61,8 +61,9 @@ Then start the API and the web app (see [Quick start](#quick-start)), add the pr
 
 ## Requirements
 
-- macOS or Linux. Developed and tested on macOS (arm64). Windows is **not supported** (process-group
-  handling in the scanner runner is POSIX-only).
+- macOS or Linux. Developed on macOS (arm64); the quick start, tests and a full scan with the real
+  scanners are verified on Ubuntu 24.04 (a clean container, and CI). Windows is **not supported**
+  (process-group handling in the scanner runner is POSIX-only).
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/)
 - Node.js 22+ and npm
 - Optional scanners (without them those engines show as `unavailable`):

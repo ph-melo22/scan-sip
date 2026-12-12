@@ -30,7 +30,7 @@ Legend: ✅ done · ⬜ open · ⛔ blocked on the maintainer
 | ✅ | `CHANGELOG.md` + **tag and GitHub Release `v0.1.0`** | S | Release notes list capabilities *and* limitations, same wording as the README |
 | ⬜ | Short **demo GIF/video** of the register → scan → findings flow | S | Linked from README |
 | ✅ | Run **Gitleaks and Semgrep for real** | S | Verified by hand and now automatically in CI (`tests/integration`) |
-| ⬜ | Verify the **from-source quick start on a clean Ubuntu machine** | S | The Docker path and the backend tests are verified on Ubuntu (CI); the literal from-source README steps are not |
+| ✅ | Verify the **from-source quick start on a clean Ubuntu machine** | S | Done 2026-12-12 on Ubuntu 24.04 (container): README steps work literally; without scanners the scan ends `completed_with_errors` as documented |
 | ✅ | **Discussions** enabled; 8 starter issues created | S | Add `good first issue` labels where suitable |
 | ✅ | License (Apache-2.0), Code of Conduct, Security policy, Contributing guide, issue/PR templates | — | In the repo; private vulnerability reporting enabled |
 
@@ -111,4 +111,4 @@ explanations (only as an explicit opt-in design; no code leaves the machine by d
 Single-process, in-memory scheduling · scans interrupted by a restart are marked `failed` ·
 no authentication (loopback only) ·
 engineering metrics are an inventory, not a quality score · TODO/FIXME findings capped at 500 per scan ·
-macOS tested, Linux expected, Windows unsupported.
+macOS and Ubuntu 24.04 tested, Windows unsupported.
