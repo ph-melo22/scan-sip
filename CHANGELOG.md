@@ -4,6 +4,13 @@ All notable changes to Scan-SIP are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may include breaking changes).
 
+## [Unreleased]
+
+### Added
+- **Database migrations (Alembic)**, applied automatically at startup. A database created by v0.1.x is
+  stamped as the baseline revision in place (no data is touched); `tests/test_migrations.py` covers
+  fresh installs, upgrading a v0.1.x database and model/migration drift.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

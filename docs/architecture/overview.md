@@ -25,8 +25,9 @@ SQLite file, and a separate Next.js app. No queues, containers, or external serv
 
 ## Data model
 
-`projects` · `scans` (status, timestamps, JSON `summary`) · `findings` · `engine_runs`. Created with
-`Base.metadata.create_all` at startup; no migrations yet. Deleting a project cascades to its scans,
+`projects` · `scans` (status, timestamps, JSON `summary`) · `findings` · `engine_runs`. Managed by Alembic
+migrations (`apps/api/scan_api/migrations`), applied at startup; a database created by v0.1.x is stamped
+as the baseline revision `0001` without touching its data. Deleting a project cascades to its scans,
 findings, and engine runs (never to files on disk). Raw scanner output is not stored.
 
 Finding ID = `sha256(scan_id | fingerprint | occurrence)`, where

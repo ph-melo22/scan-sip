@@ -4,7 +4,7 @@ Nothing on this page is implemented in v0.1.0. The detailed, prioritised work li
 
 ## Next milestones (suggested)
 
-1. **Hardening & validation** — run against a real Gitleaks; Alembic migrations; optional API token;
+1. **Hardening & validation** — optional API token;
    scan cancellation; Linux CI matrix; Windows support decision.
 2. **Dependency & supply-chain engine** — lockfile parsing, advisory lookups (offline DB first).
 3. **Trends** — diff between scans using the stable `fingerprint` (new / fixed / unchanged).

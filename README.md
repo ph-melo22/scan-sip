@@ -127,7 +127,7 @@ startup.
 |---|---|---|
 | `SCAN_ENV` | `development` | CORS is enabled only when `development` |
 | `SCAN_API_HOST` / `SCAN_API_PORT` | `127.0.0.1` / `8000` | Informational; pass the same values to `uvicorn` (`--host/--port`). Keep the host on loopback. |
-| `SCAN_DATABASE_URL` | `sqlite:///./scan.db` | SQLite file (git-ignored). Schema is created at startup; there are no migrations yet |
+| `SCAN_DATABASE_URL` | `sqlite:///./scan.db` | SQLite file (git-ignored). Schema migrations (Alembic) run automatically at startup; a v0.1.x database is upgraded in place |
 | `SCAN_WORKSPACE` | `~/scan-workspace` | Only directories inside this folder can be registered/scanned. Change it to scan elsewhere. |
 | `SCAN_MAX_FILE_SIZE_BYTES` | `1048576` | Files above this are skipped (still reported as *large* if text) |
 | `SCAN_MAX_FILES` | `20000` | Eligible-file cap for the inventory |

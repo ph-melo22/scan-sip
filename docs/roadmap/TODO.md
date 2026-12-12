@@ -40,7 +40,7 @@ Legend: ✅ done · ⬜ open · ⛔ blocked on the maintainer
 
 | Item | Size | Notes / acceptance |
 |---|---|---|
-| Alembic migrations | M | Replace `create_all`; first migration = current schema; upgrade path tested with a v0.1.0 database |
+| ✅ Alembic migrations | M | Done (unreleased): baseline `0001`, v0.1.x databases are stamped in place, drift test in CI |
 | End-to-end browser tests (Playwright) | M | Register → scan → findings flow against the real API with fake scanner executables |
 | ✅ Test on Linux in CI with and without Semgrep installed | S | Done: `test` job runs without the scanners (`unavailable` paths), `integration` job runs with both |
 | Frontend accessibility audit (axe) | S | No serious violations; keyboard-only walkthrough of all four pages |

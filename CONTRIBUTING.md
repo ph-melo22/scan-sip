@@ -20,6 +20,26 @@ uv run pytest
 cd apps/web && npm run typecheck && npm test && npm run build
 ```
 
+## Changing the database schema
+
+Models live in `apps/api/scan_api/db.py`; the schema is managed by Alembic. After editing a model,
+add a revision (never edit an existing one):
+
+```bash
+uv run python - <<'PY'
+from sqlalchemy import create_engine
+from alembic import command
+from scan_api.db import _alembic_config
+e = create_engine("sqlite:///:memory:")
+with e.begin() as c:
+    command.upgrade(_alembic_config(c), "head")                  # current schema
+    command.revision(_alembic_config(c), autogenerate=True, message="describe the change")
+PY
+```
+
+Review the generated file in `apps/api/scan_api/migrations/versions/` (use `sa.*` types, not app
+classes). `tests/test_migrations.py` fails if models and migrations drift apart.
+
 ## Branches, commits, PRs
 
 - Branch from `main`: `feat/<topic>`, `fix/<topic>`, `docs/<topic>`.

@@ -1,14 +1,17 @@
 """SQLAlchemy models and session handling.
 
-Schema strategy for v0.x: tables are created with ``Base.metadata.create_all`` at
-startup (see ``init_db``). There are no migrations yet; schema changes before 1.0 may
-require recreating the SQLite file. Alembic is a roadmap item.
+Schema changes are Alembic migrations (``migrations/versions``), applied at startup by
+``init_db``. To change a model, edit it and add a new revision (see CONTRIBUTING.md);
+``tests/test_migrations.py`` fails if the models and the migrations drift apart.
 """
 
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import (
     JSON,
     DateTime,
@@ -20,6 +23,7 @@ from sqlalchemy import (
     TypeDecorator,
     create_engine,
     event,
+    inspect,
 )
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import (
@@ -147,8 +151,29 @@ def make_engine(database_url: str) -> Engine:
     return engine
 
 
+MIGRATIONS_DIR = Path(__file__).parent / "migrations"
+BASELINE_REVISION = "0001"
+
+
+def _alembic_config(connection) -> Config:
+    cfg = Config()
+    cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
+    cfg.attributes["connection"] = connection
+    return cfg
+
+
 def init_db(engine: Engine) -> None:
-    Base.metadata.create_all(engine)
+    """Bring the database to the latest schema with Alembic.
+
+    A database created by v0.1.x (``create_all``, no ``alembic_version`` table) already has the
+    baseline schema, so it is stamped instead of re-created: no data is touched.
+    """
+    with engine.begin() as connection:
+        tables = set(inspect(connection).get_table_names())
+        cfg = _alembic_config(connection)
+        if "alembic_version" not in tables and "projects" in tables:
+            command.stamp(cfg, BASELINE_REVISION)
+        command.upgrade(cfg, "head")
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
