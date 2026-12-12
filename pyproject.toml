@@ -35,6 +35,7 @@ packages = [
 ]
 
 [tool.pytest.ini_options]
+markers = ["integration: needs the real semgrep and gitleaks (skipped when absent)"]
 testpaths = ["tests", "engines"]
 pythonpath = [
     "apps/api",
