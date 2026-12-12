@@ -58,6 +58,10 @@ jobs:
           done
           B=http://127.0.0.1:8000
           curl -sSf "$B/health"
+          for i in $(seq 1 15); do
+            curl -sSf -o /dev/null http://127.0.0.1:3000/ && break
+            sleep 2
+          done
           curl -sSf -o /dev/null http://127.0.0.1:3000/
           PID=$(curl -sSf -X POST "$B/api/v1/projects" -H 'content-type: application/json' \
             -d '{"name":"demo","path":"demo"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
