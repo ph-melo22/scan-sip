@@ -30,7 +30,9 @@ def settings(tmp_path: Path, workspace: Path) -> Settings:
     )
 
 
-def fake_findings_engines(root: Path, settings: Settings, deadline: float) -> list[EngineResult]:
+def fake_findings_engines(
+    root: Path, settings: Settings, deadline: float, cancel=None
+) -> list[EngineResult]:
     """Real engineering engine + a stubbed semgrep result + gitleaks unavailable."""
     stub = EngineResult(
         engine="security/semgrep",
@@ -50,7 +52,7 @@ def fake_findings_engines(root: Path, settings: Settings, deadline: float) -> li
     return [stub, missing, run_engineering(root)]
 
 
-def real_engines_without_scanners(root: Path, settings: Settings, deadline: float):
+def real_engines_without_scanners(root: Path, settings: Settings, deadline: float, cancel=None):
     nowhere = str(root)  # an empty PATH-like dir: no scanners can be found
     return [
         run_semgrep(root, search_path=nowhere),

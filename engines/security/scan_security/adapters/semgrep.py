@@ -3,6 +3,7 @@
 import json
 import stat
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -164,6 +165,7 @@ def run_semgrep(
     timeout: float = 300,
     max_file_size: int = 1_048_576,
     search_path: str | None = None,
+    cancel: threading.Event | None = None,
 ) -> EngineResult:
     started = time.monotonic()
 
@@ -192,11 +194,15 @@ def run_semgrep(
             argv += ["--exclude", pattern]
         argv.append(str(root))
         try:
-            run = run_tool(argv, timeout=timeout, cwd=workdir, env=build_env(workdir))
+            run = run_tool(
+                argv, timeout=timeout, cwd=workdir, env=build_env(workdir), cancel=cancel
+            )
         except OSError as exc:
             return result(EngineStatus.FAILED, f"Could not start semgrep: {type(exc).__name__}",
                           tool_version=version)  # fmt: skip
 
+    if run.cancelled:
+        return result(EngineStatus.CANCELLED, "Cancelled by user.", tool_version=version)
     if run.timed_out:
         return result(EngineStatus.FAILED, f"semgrep timed out after {int(timeout)}s.",
                       tool_version=version)  # fmt: skip

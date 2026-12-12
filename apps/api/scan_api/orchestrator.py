@@ -32,7 +32,9 @@ class ScanAlreadyActive(Exception):
 
 
 def final_status(results: list[EngineResult]) -> ScanStatus:
-    """No engine completed -> failed; any engine not completed -> completed_with_errors."""
+    """Cancelled wins; no engine completed -> failed; some not completed -> with_errors."""
+    if any(r.status == EngineStatus.CANCELLED for r in results):
+        return ScanStatus.CANCELLED
     completed = [r for r in results if r.status == EngineStatus.COMPLETED]
     if not completed:
         return ScanStatus.FAILED
@@ -91,12 +93,14 @@ class Orchestrator:
         self,
         settings: Settings,
         session_factory: sessionmaker[Session],
-        engines: Callable[[Path, Settings, float], list[EngineResult]] | None = None,
+        engines: Callable[[Path, Settings, float, threading.Event], list[EngineResult]]
+        | None = None,
     ) -> None:
         self.settings = settings
         self.session_factory = session_factory
         self._engines = engines or default_engines
         self._lock = threading.Lock()
+        self._cancel_events: dict[str, threading.Event] = {}
 
     def recover_interrupted(self) -> int:
         """Scans left queued/running by a previous process can never finish: fail them."""
@@ -120,7 +124,17 @@ class Orchestrator:
             s.add(scan)
             s.commit()
             s.refresh(scan)
+            self._cancel_events[scan.id] = threading.Event()
             return scan
+
+    def cancel(self, scan_id: str) -> bool:
+        """Ask a queued/running scan to stop. False if it is not active in this process."""
+        with self._lock:
+            event = self._cancel_events.get(scan_id)
+        if event is None:
+            return False
+        event.set()
+        return True
 
     def start_background(self, scan_id: str) -> threading.Thread:
         t = threading.Thread(
@@ -131,11 +145,16 @@ class Orchestrator:
 
     def execute(self, scan_id: str) -> None:
         """Run a scan to completion. Never raises; failures are persisted."""
+        with self._lock:
+            cancel = self._cancel_events.setdefault(scan_id, threading.Event())
         try:
-            self._execute(scan_id)
+            self._execute(scan_id, cancel)
         except Exception:  # noqa: BLE001 - last-resort guard; detail goes to the log only
             log.exception("scan %s crashed", scan_id)
             self._fail(scan_id, "Internal error while running the scan.")
+        finally:
+            with self._lock:
+                self._cancel_events.pop(scan_id, None)
 
     def _fail(self, scan_id: str, message: str) -> None:
         with self.session_factory() as s:
@@ -146,7 +165,7 @@ class Orchestrator:
                 scan.error_message = message
                 s.commit()
 
-    def _execute(self, scan_id: str) -> None:
+    def _execute(self, scan_id: str, cancel: threading.Event) -> None:
         with self.session_factory() as s:
             scan = s.get(Scan, scan_id)
             project = s.get(Project, scan.project_id) if scan else None
@@ -164,31 +183,60 @@ class Orchestrator:
             return
 
         deadline = time.monotonic() + self.settings.max_scan_seconds
-        results = self._engines(root, self.settings, deadline)
+        if cancel.is_set():  # cancelled while queued: never start an engine
+            results = [
+                EngineResult(
+                    engine="scan", status=EngineStatus.CANCELLED, message="Cancelled by user."
+                )
+            ]
+        else:
+            results = self._engines(root, self.settings, deadline, cancel)
 
         with self.session_factory() as s:
             scan = s.get(Scan, scan_id)
+            status = final_status(results)
+            if status == ScanStatus.CANCELLED:  # partial findings of a stopped scan are dropped
+                results = [r.model_copy(update={"findings": []}) for r in results]
             persist_results(s, scan, results)
             scan.summary = build_summary(results)
-            scan.status = final_status(results).value
+            scan.status = status.value
             scan.finished_at = utcnow()
-            if scan.status == ScanStatus.FAILED.value:
+            if status == ScanStatus.FAILED:
                 scan.error_message = "No engine completed successfully."
+            elif status == ScanStatus.CANCELLED:
+                scan.error_message = "Cancelled by user."
             s.commit()
 
 
-def default_engines(root: Path, settings: Settings, deadline: float) -> list[EngineResult]:
+def default_engines(
+    root: Path, settings: Settings, deadline: float, cancel: threading.Event
+) -> list[EngineResult]:
     def remaining() -> float:
         return max(1.0, deadline - time.monotonic())
 
-    return [
-        run_semgrep(
-            root, config=settings.semgrep_config, timeout=remaining(),
-            max_file_size=settings.max_file_size_bytes,
+    steps: list[tuple[str, Callable[[], EngineResult]]] = [
+        (
+            "security/semgrep",
+            lambda: run_semgrep(
+                root, config=settings.semgrep_config, timeout=remaining(),
+                max_file_size=settings.max_file_size_bytes, cancel=cancel,
+            ),
         ),
-        run_gitleaks(root, timeout=remaining()),
-        run_engineering(
-            root, max_file_size=settings.max_file_size_bytes, max_files=settings.max_files,
-            max_seconds=remaining(), large_file_bytes=settings.large_file_bytes,
+        ("security/gitleaks", lambda: run_gitleaks(root, timeout=remaining(), cancel=cancel)),
+        (
+            "engineering",
+            lambda: run_engineering(
+                root, max_file_size=settings.max_file_size_bytes, max_files=settings.max_files,
+                max_seconds=remaining(), large_file_bytes=settings.large_file_bytes,
+            ),
         ),
     ]  # fmt: skip
+    results: list[EngineResult] = []
+    for name, step in steps:
+        if cancel.is_set():
+            results.append(
+                EngineResult(engine=name, status=EngineStatus.CANCELLED, message="Cancelled.")
+            )
+        else:
+            results.append(step())
+    return results

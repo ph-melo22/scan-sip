@@ -168,9 +168,9 @@ def test_history_survives_restart(settings):
 def test_interrupted_scans_are_failed_on_restart(settings):
     gate = threading.Event()
 
-    def blocked(root, s, d):
+    def blocked(root, s, d, cancel=None):
         gate.wait(10)
-        return fake_findings_engines(root, s, d)
+        return fake_findings_engines(root, s, d, cancel)
 
     c1 = make_client(settings, blocked)
     with c1:
@@ -187,9 +187,9 @@ def test_interrupted_scans_are_failed_on_restart(settings):
 def test_only_one_active_scan_per_project(settings):
     gate = threading.Event()
 
-    def blocked(root, s, d):
+    def blocked(root, s, d, cancel=None):
         gate.wait(10)
-        return fake_findings_engines(root, s, d)
+        return fake_findings_engines(root, s, d, cancel)
 
     with make_client(settings, blocked) as client:
         pid = register(client).json()["id"]

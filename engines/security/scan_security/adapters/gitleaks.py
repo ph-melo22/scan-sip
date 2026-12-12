@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -65,6 +66,7 @@ def run_gitleaks(
     *,
     timeout: float = 300,
     search_path: str | None = None,
+    cancel: threading.Event | None = None,
 ) -> EngineResult:
     started = time.monotonic()
 
@@ -91,10 +93,14 @@ def run_gitleaks(
             "--exit-code", "0", "--no-banner", "--log-level", "error",
         ]  # fmt: skip
         try:
-            run = run_tool(argv, timeout=timeout, cwd=workdir, env=build_env(workdir))
+            run = run_tool(
+                argv, timeout=timeout, cwd=workdir, env=build_env(workdir), cancel=cancel
+            )
         except OSError as exc:
             return result(EngineStatus.FAILED, f"Could not start gitleaks: {type(exc).__name__}",
                           tool_version=version)  # fmt: skip
+        if run.cancelled:
+            return result(EngineStatus.CANCELLED, "Cancelled by user.", tool_version=version)
         if run.timed_out:
             return result(EngineStatus.FAILED, f"gitleaks timed out after {int(timeout)}s.",
                           tool_version=version)  # fmt: skip

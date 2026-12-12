@@ -19,6 +19,7 @@ class EngineStatus(StrEnum):
     FAILED = "failed"
     SKIPPED = "skipped"
     UNAVAILABLE = "unavailable"
+    CANCELLED = "cancelled"
 
 
 class ScanStatus(StrEnum):

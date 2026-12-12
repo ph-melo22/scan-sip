@@ -75,6 +75,18 @@ class FindingOut(BaseModel):
     created_at: datetime
 
 
+class ScanDiff(BaseModel):
+    scan_id: str
+    base_scan_id: str
+    comparable: bool = Field(
+        description="False when either scan was incomplete: 'fixed' may only mean 'not analysed'."
+    )
+    counts: dict[str, int]
+    new: list[FindingOut]
+    fixed: list[FindingOut]
+    truncated: bool
+
+
 class Page[T](BaseModel):
     items: list[T]
     total: int

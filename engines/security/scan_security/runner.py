@@ -13,6 +13,7 @@ import shutil
 import signal
 import subprocess  # noqa: S404
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,7 @@ class ToolRun:
     stderr: bytes
     timed_out: bool
     output_truncated: bool
+    cancelled: bool = False
 
 
 def find_executable(name: str, search_path: str | None = None) -> str | None:
@@ -79,6 +81,7 @@ def run_tool(
     env: dict[str, str],
     max_stdout: int = 20 * 1024 * 1024,
     max_stderr: int = 64 * 1024,
+    cancel: threading.Event | None = None,
 ) -> ToolRun:
     proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
         argv,
@@ -104,23 +107,32 @@ def run_tool(
         t.start()
 
     timed_out = False
-    try:
-        proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        timed_out = True
+    cancelled = False
+    deadline = time.monotonic() + timeout
+    while True:  # short slices so a cancel request is honoured within ~0.2 s
         try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
+            proc.wait(timeout=max(0.0, min(0.2, deadline - time.monotonic())))
+            break
+        except subprocess.TimeoutExpired:
             pass
-        proc.wait()
+        cancelled = cancel is not None and cancel.is_set()
+        timed_out = not cancelled and time.monotonic() >= deadline
+        if cancelled or timed_out:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+            break
     for t in threads:
         t.join(timeout=5)
     return ToolRun(
-        returncode=None if timed_out else proc.returncode,
+        returncode=None if (timed_out or cancelled) else proc.returncode,
         stdout=bytes(out),
         stderr=bytes(err),
         timed_out=timed_out,
         output_truncated=out_trunc[0] or err_trunc[0],
+        cancelled=cancelled,
     )
 
 

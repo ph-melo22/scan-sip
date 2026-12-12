@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import VERSION, Settings, get_settings
 from .db import Finding, Project, Scan, init_db, make_engine, make_session_factory
+from .export import build_json, build_sarif
 from .orchestrator import ACTIVE, Orchestrator, ScanAlreadyActive
 from .schemas import (
     FindingOut,
@@ -24,11 +25,13 @@ from .schemas import (
     ProjectCreate,
     ProjectOut,
     ScanDetail,
+    ScanDiff,
     ScanOut,
 )
 from .workspace import WorkspaceError, resolve_project_path, to_relative
 
 MAX_BODY_BYTES = 16 * 1024
+DIFF_LIST_CAP = 200
 Limit = Annotated[int, Query(ge=1, le=200)]
 Offset = Annotated[int, Query(ge=0, le=1_000_000)]
 
@@ -208,6 +211,101 @@ def create_app(
     @app.get("/api/v1/scans/{scan_id}", response_model=ScanDetail, tags=["scans"])
     def get_scan(scan_id: UUID, db: Db):
         return scan_out(_scan_or_404(db, scan_id), ScanDetail)
+
+    @app.post("/api/v1/scans/{scan_id}/cancel", response_model=ScanOut, status_code=202,
+              tags=["scans"])  # fmt: skip
+    def cancel_scan(scan_id: UUID, db: Db):
+        """Stop a queued or running scan. The scanner process group is killed; findings from a
+        cancelled scan are discarded. 409 if the scan already finished."""
+        scan = _scan_or_404(db, scan_id)
+        if scan.status not in ACTIVE or not orch.cancel(scan.id):
+            raise HTTPException(409, "Scan is not running.")
+        return scan_out(scan)
+
+    ExportFormat = Annotated[str, Query(pattern="^(json|sarif)$")]
+
+    def _finished_scan(db: Session, scan_id: UUID) -> Scan:
+        scan = _scan_or_404(db, scan_id)
+        if scan.status in ACTIVE:
+            raise HTTPException(409, "Scan is still running.")
+        return scan
+
+    @app.get("/api/v1/scans/{scan_id}/export", tags=["scans"])
+    def export_scan(scan_id: UUID, db: Db, format: ExportFormat = "json"):  # noqa: A002
+        """Download the scan as JSON or SARIF 2.1.0 (usable by GitHub code scanning)."""
+        scan = _finished_scan(db, scan_id)
+        rows = db.scalars(select(Finding).where(Finding.scan_id == scan.id)).all()
+        order = {s.value: i for i, s in enumerate(Severity)}
+        rows = sorted(
+            rows,
+            key=lambda f: (order.get(f.severity, 99), f.file_path, f.line_start or 0, f.id),
+        )
+        doc = build_sarif(scan, rows) if format == "sarif" else build_json(scan, rows)
+        ext = "sarif" if format == "sarif" else "json"
+        return JSONResponse(
+            doc,
+            media_type="application/sarif+json" if format == "sarif" else "application/json",
+            headers={"Content-Disposition": f'attachment; filename="scan-{scan.id[:8]}.{ext}"'},
+        )
+
+    @app.get("/api/v1/scans/{scan_id}/diff", response_model=ScanDiff, tags=["scans"])
+    def diff_scan(scan_id: UUID, db: Db, base_id: UUID | None = None):
+        """Compare a scan with an earlier one of the same project (default: the previous
+        finished scan). Findings are matched by their stable fingerprint
+        (tool, rule, file, line), so moving code shows up as one fixed + one new."""
+        scan = _finished_scan(db, scan_id)
+        if base_id is None:
+            base = db.scalar(
+                select(Scan)
+                .where(
+                    Scan.project_id == scan.project_id,
+                    Scan.id != scan.id,
+                    Scan.status.not_in(ACTIVE),
+                    Scan.status != "cancelled",
+                    Scan.created_at < scan.created_at,
+                )
+                .order_by(Scan.created_at.desc())
+            )
+            if base is None:
+                raise HTTPException(404, "No earlier finished scan to compare with.")
+        else:
+            base = _finished_scan(db, base_id)
+            if base.project_id != scan.project_id:
+                raise HTTPException(422, "Scans belong to different projects.")
+            if base.id == scan.id:
+                raise HTTPException(422, "Cannot compare a scan with itself.")
+
+        def load(sc: Scan) -> dict[str, Finding]:
+            rows = db.scalars(select(Finding).where(Finding.scan_id == sc.id)).all()
+            return {f.fingerprint: f for f in rows}
+
+        cur, old = load(scan), load(base)
+        new_fp = [fp for fp in cur if fp not in old]
+        fixed_fp = [fp for fp in old if fp not in cur]
+        order = {s.value: i for i, s in enumerate(Severity)}
+
+        def pick(src: dict[str, Finding], fps: list[str]) -> list[Finding]:
+            rows = sorted(
+                (src[fp] for fp in fps),
+                key=lambda f: (order.get(f.severity, 99), f.file_path, f.line_start or 0),
+            )
+            return rows[:DIFF_LIST_CAP]
+
+        return ScanDiff(
+            scan_id=scan.id,
+            base_scan_id=base.id,
+            comparable=bool(
+                scan.summary.get("analysis_complete") and base.summary.get("analysis_complete")
+            ),
+            counts={
+                "new": len(new_fp),
+                "fixed": len(fixed_fp),
+                "unchanged": len(cur) - len(new_fp),
+            },
+            new=[FindingOut.model_validate(f) for f in pick(cur, new_fp)],
+            fixed=[FindingOut.model_validate(f) for f in pick(old, fixed_fp)],
+            truncated=max(len(new_fp), len(fixed_fp)) > DIFF_LIST_CAP,
+        )
 
     @app.get(
         "/api/v1/scans/{scan_id}/findings",
