@@ -20,7 +20,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-      - /home/scan
+      - /home/scan:uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -40,7 +40,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-      - /web/.next/cache
+      - /web/.next/cache:uid=1000,gid=1000
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true

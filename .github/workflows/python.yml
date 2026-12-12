@@ -43,20 +43,38 @@ jobs:
       - run: uv run pytest -q -m integration -rs
 
   docker:
-    # The Compose stack must keep building (API with scanners + web UI).
+    # The Compose stack must keep building and a real scan must work inside it.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: docker compose build
-      - name: Smoke test the API image
+      - name: Scan the demo project through the containers
         run: |
-          mkdir -p workspace
-          docker compose up -d api
-          for i in $(seq 1 30); do
+          mkdir -p workspace && cp -R examples/vulnerable-demo workspace/demo
+          docker compose up -d
+          for i in $(seq 1 45); do
             [ "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q api)")" = healthy ] && break
             sleep 2
           done
-          curl -sSf http://127.0.0.1:8000/health
+          B=http://127.0.0.1:8000
+          curl -sSf "$B/health"
+          curl -sSf -o /dev/null http://127.0.0.1:3000/
+          PID=$(curl -sSf -X POST "$B/api/v1/projects" -H 'content-type: application/json' \
+            -d '{"name":"demo","path":"demo"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+          SID=$(curl -sSf -X POST "$B/api/v1/projects/$PID/scans" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+          for i in $(seq 1 90); do
+            ST=$(curl -sSf "$B/api/v1/scans/$SID" | python3 -c 'import sys,json;print(json.load(sys.stdin)["status"])')
+            case "$ST" in queued|running) sleep 2 ;; *) break ;; esac
+          done
+          curl -sSf "$B/api/v1/scans/$SID" | python3 -c '
+          import sys, json
+          d = json.load(sys.stdin)
+          print(d["status"], d["summary"]["severity_counts"])
+          assert d["status"] == "completed" and d["summary"]["analysis_complete"], d
+          assert d["summary"]["severity_counts"]["high"] >= 1
+          '
           docker compose exec -T api semgrep --version
           docker compose exec -T api gitleaks version
           docker compose down -v
+      - if: failure()
+        run: docker compose logs --tail 80
