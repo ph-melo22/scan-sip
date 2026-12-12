@@ -4,7 +4,7 @@ All notable changes to Scan-SIP are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may include breaking changes).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-12
 
 ### Added
 - **Finding triage**: mark a finding as *false positive* or *risk accepted* with a note
@@ -63,8 +63,9 @@ First public release (early MVP).
 - No authentication (loopback only); no scan cancellation; in-memory scheduling (interrupted scans
   are marked `failed`); no migrations (schema created at startup).
 - Engineering metrics are an inventory, not a quality score; there is no aggregate security score.
-- Tested on macOS; Linux expected; Windows unsupported.
+- Tested on macOS; Linux expected; Windows unsupported. (Superseded in 0.3.0: Ubuntu 24.04 verified.)
 - Semgrep's default ruleset is downloaded from the Semgrep registry (rules only).
 
+[0.3.0]: https://github.com/ph-melo22/scan-sip/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ph-melo22/scan-sip/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ph-melo22/scan-sip/releases/tag/v0.1.0

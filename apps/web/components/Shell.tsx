@@ -45,7 +45,7 @@ export function Shell({ children }: { children: ReactNode }) {
             })}
           </nav>
           <span className="ml-auto rounded border border-border px-2 py-0.5 text-xs text-muted">
-            v0.2.0 · local
+            v0.3.0 · local
           </span>
         </div>
       </header>

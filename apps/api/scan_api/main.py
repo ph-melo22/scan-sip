@@ -71,7 +71,7 @@ def create_app(
     app = FastAPI(
         title="Scan-SIP API",
         version=VERSION,
-        description="Scan-SIP - Software Intelligence Platform (local-first, v0.2.0).",
+        description="Scan-SIP - Software Intelligence Platform (local-first, v0.3.0).",
         lifespan=lifespan,
     )
     app.state.settings = settings

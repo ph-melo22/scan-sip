@@ -1,6 +1,6 @@
 [project]
 name = "scan-sip"
-version = "0.2.0"
+version = "0.3.0"
 description = "Scan-SIP - Software Intelligence Platform (local-first static analysis dashboard)"
 readme = "README.md"
 license = "Apache-2.0"

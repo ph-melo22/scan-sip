@@ -7,13 +7,13 @@
 *Scan-SIP* = **S**oftware **I**ntelligence **P**latform.
 
 Scan-SIP is a local-first, open-source tool that inspects a code repository on your machine and shows
-its security and engineering health in a web dashboard. This is **v0.2.0**, an early release: it does a
+its security and engineering health in a web dashboard. This is **v0.3.0**, an early release: it does a
 small number of things well and is explicit about what it does not do.
 
 > **Status:** early MVP. Not production-ready, not a security certification.
 > A scan with no findings does **not** mean a project is secure.
 
-## What v0.2.0 does
+## What v0.3.0 does
 
 | Capability | Status |
 |---|---|

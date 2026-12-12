@@ -1,7 +1,7 @@
 # Scan-SIP — What needs to be done
 
 Detailed, prioritised work list for **Scan-SIP** (Software Intelligence Platform). Sizes: **S** ≤ half a
-day · **M** 1–2 days · **L** a week or more. Status reflects the repository at v0.2.0.
+day · **M** 1–2 days · **L** a week or more. Status reflects the repository at v0.3.0.
 
 Legend: ✅ done · ⬜ open · ⛔ blocked on the maintainer
 
