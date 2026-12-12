@@ -21,6 +21,7 @@ from sqlalchemy import (
     String,
     Text,
     TypeDecorator,
+    UniqueConstraint,
     create_engine,
     event,
     inspect,
@@ -76,6 +77,9 @@ class Project(Base):
     scans: Mapped[list["Scan"]] = relationship(
         back_populates="project", cascade="all, delete-orphan", passive_deletes=True
     )
+    triage: Mapped[list["Triage"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class Scan(Base):
@@ -119,6 +123,23 @@ class Finding(Base):
     meta: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     scan: Mapped[Scan] = relationship(back_populates="findings")
+
+
+class Triage(Base):
+    """A reviewer's decision about a finding, kept per project and finding fingerprint so it
+    applies to every scan of that project (the finding rows themselves are immutable)."""
+
+    __tablename__ = "triage"
+    __table_args__ = (UniqueConstraint("project_id", "fingerprint", name="uq_triage_project_fp"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(32))  # false_positive | accepted_risk
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
 
 class EngineRun(Base):

@@ -58,7 +58,7 @@ Legend: ✅ done · ⬜ open · ⛔ blocked on the maintainer
 |---|---|---|
 | ✅ **Cancel a running scan** | M | Done in v0.2.0 |
 | ✅ **Scan comparison** (new / fixed / unchanged) using the stable `fingerprint` | M | Done in v0.2.0. Follow-up: pick the base scan in the UI; match moved code (today a moved finding is one fixed + one new) |
-| **Finding triage**: mark as false positive / accepted risk with a note | M | Persisted per project fingerprint; hidden by default but countable; audit trail |
+| ✅ **Finding triage**: mark as false positive / accepted risk with a note | M | Done (unreleased): persisted per project fingerprint, filter open/triaged, SARIF suppressions. Open: an audit trail (who/when history) and hiding triaged findings from the severity counts |
 | ✅ **Export** (JSON and SARIF 2.1.0) | M | Done in v0.2.0. Follow-up: validate SARIF against the official schema inside CI (today verified by hand) |
 | Optional **API token** for non-loopback use | S–M | Off by default; documented; CORS and bind-address guidance |
 | Scan queue with a concurrency limit | M | Multiple projects scanned without overloading the machine |

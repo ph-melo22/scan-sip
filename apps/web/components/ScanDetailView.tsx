@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAsync } from "@/lib/hooks";
-import { type Finding, SEVERITIES, type Severity, isActive } from "@/lib/types";
+import {
+  type Finding,
+  SEVERITIES,
+  type Severity,
+  TRIAGE_LABEL,
+  type TriageStatus,
+  isActive,
+} from "@/lib/types";
 import { ScanDiffPanel } from "./ScanDiffPanel";
 import { SeverityCounts } from "./SeverityCounts";
 import {
@@ -31,6 +38,7 @@ export function ScanDetailView({ id }: { id: string }) {
   const [severity, setSeverity] = useState<Severity | "">("");
   const [tool, setTool] = useState("");
   const [engine, setEngine] = useState("");
+  const [triage, setTriage] = useState<"" | "open" | "triaged">("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Finding | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -53,9 +61,9 @@ export function ScanDetailView({ id }: { id: string }) {
   const findings = useAsync(
     () =>
       finished
-        ? api.listFindings(id, { severity, tool, engine, limit: PAGE_SIZE, offset })
+        ? api.listFindings(id, { severity, tool, engine, triage, limit: PAGE_SIZE, offset })
         : Promise.resolve(null),
-    [id, finished, severity, tool, engine, offset],
+    [id, finished, severity, tool, engine, triage, offset],
   );
 
   if (scan.error) return <ErrorState error={scan.error} onRetry={scan.reload} />;
@@ -240,6 +248,11 @@ export function ScanDetailView({ id }: { id: string }) {
                   </option>
                 ))}
               </Filter>
+              <Filter label="Triage" value={triage} onChange={(v) => { setTriage(v as "" | "open" | "triaged"); resetPage(); }}>
+                <option value="">All</option>
+                <option value="open">Open (not triaged)</option>
+                <option value="triaged">Triaged</option>
+              </Filter>
               <Filter label="Engine" value={engine} onChange={(v) => { setEngine(v); resetPage(); }}>
                 <option value="">All</option>
                 <option value="security">security</option>
@@ -283,6 +296,11 @@ export function ScanDetailView({ id }: { id: string }) {
                             >
                               {f.title}
                             </button>
+                            {f.triage && (
+                              <span className="mt-0.5 inline-block rounded border border-border px-1.5 text-xs text-muted">
+                                {TRIAGE_LABEL[f.triage.status]}
+                              </span>
+                            )}
                             {/* narrow screens: the Location/Tool columns are hidden, show it here */}
                             <span className="mt-0.5 block truncate font-mono text-xs text-muted sm:hidden">
                               {f.file_path}
@@ -322,7 +340,14 @@ export function ScanDetailView({ id }: { id: string }) {
                     </span>
                   </div>
                 </Card>
-                <FindingDetail finding={selected} />
+                <FindingDetail
+                  scanId={id}
+                  finding={selected}
+                  onChanged={(updated) => {
+                    setSelected(updated);
+                    findings.reload();
+                  }}
+                />
               </div>
             ) : (
               <EmptyState title="No findings match">
@@ -378,7 +403,15 @@ function Filter({
   );
 }
 
-function FindingDetail({ finding: f }: { finding: Finding | null }) {
+function FindingDetail({
+  scanId,
+  finding: f,
+  onChanged,
+}: {
+  scanId: string;
+  finding: Finding | null;
+  onChanged: (updated: Finding) => void;
+}) {
   return (
     <Card aria-label="Finding detail" className="h-fit lg:sticky lg:top-4">
       {!f ? (
@@ -404,6 +437,7 @@ function FindingDetail({ finding: f }: { finding: Finding | null }) {
             </Detail>
           )}
           {f.remediation && <Detail label="Remediation">{f.remediation}</Detail>}
+          <TriageControls key={f.id} scanId={scanId} finding={f} onChanged={onChanged} />
         </div>
       )}
     </Card>
@@ -423,6 +457,85 @@ function Detail({
     <div>
       <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
       <p className={`break-words ${mono ? "font-mono text-xs" : ""}`}>{children}</p>
+    </div>
+  );
+}
+
+function TriageControls({
+  scanId,
+  finding: f,
+  onChanged,
+}: {
+  scanId: string;
+  finding: Finding;
+  onChanged: (updated: Finding) => void;
+}) {
+  const [note, setNote] = useState(f.triage?.note ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (action: () => Promise<Finding["triage"]>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      onChanged({ ...f, triage: await action() });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the decision.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const mark = (status: TriageStatus) => run(() => api.setTriage(scanId, f.id, status, note));
+  const clear = () =>
+    run(async () => {
+      await api.clearTriage(scanId, f.id);
+      setNote("");
+      return null;
+    });
+
+  return (
+    <div className="border-t border-border pt-3">
+      <p className="text-xs uppercase tracking-wide text-muted">Triage</p>
+      {f.triage ? (
+        <p className="mt-1" data-testid="triage-current">
+          {TRIAGE_LABEL[f.triage.status]}
+          {f.triage.note ? ` — ${f.triage.note}` : ""}
+        </p>
+      ) : (
+        <p className="mt-1 text-muted">Not triaged.</p>
+      )}
+      <label htmlFor="triage-note" className="mt-2 block text-xs text-muted">
+        Note (optional, max 500 characters; do not paste secrets)
+      </label>
+      <textarea
+        id="triage-note"
+        value={note}
+        maxLength={500}
+        rows={2}
+        onChange={(e) => setNote(e.target.value)}
+        className="mt-1 w-full rounded-md border border-border bg-bg px-2 py-1.5 text-sm"
+      />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className={buttonClass("secondary")} disabled={busy} onClick={() => mark("false_positive")}>
+          False positive
+        </button>
+        <button type="button" className={buttonClass("secondary")} disabled={busy} onClick={() => mark("accepted_risk")}>
+          Accept risk
+        </button>
+        {f.triage && (
+          <button type="button" className={buttonClass("danger")} disabled={busy} onClick={clear}>
+            Clear
+          </button>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-muted">
+        Applies to this finding (rule, file, line) in every scan of the project.
+      </p>
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

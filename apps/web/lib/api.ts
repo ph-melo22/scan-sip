@@ -7,6 +7,8 @@ import type {
   Scan,
   ScanDetail,
   ScanDiff,
+  Triage,
+  TriageStatus,
 } from "./types";
 
 export const API_BASE = (process.env.NEXT_PUBLIC_SCAN_API_URL ?? "http://127.0.0.1:8000").replace(
@@ -88,6 +90,20 @@ export const api = {
     request<Page<Scan>>(
       `/api/v1/scans${qs({ project_id: opts.projectId, limit: opts.limit ?? 20, offset: opts.offset })}`,
     ),
+  setTriage: (scanId: string, findingId: string, status: TriageStatus, note: string) =>
+    request<Triage>(
+      `/api/v1/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(findingId)}/triage`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, note }),
+      },
+    ),
+  clearTriage: (scanId: string, findingId: string) =>
+    request<void>(
+      `/api/v1/scans/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(findingId)}/triage`,
+      { method: "DELETE" },
+    ),
   cancelScan: (id: string) =>
     request<Scan>(`/api/v1/scans/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   getScanDiff: (id: string) =>
@@ -101,6 +117,7 @@ export const api = {
         severity: f.severity,
         engine: f.engine,
         tool: f.tool,
+        triage: f.triage,
         limit: f.limit ?? 50,
         offset: f.offset,
       })}`,

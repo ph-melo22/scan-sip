@@ -7,6 +7,11 @@ All notable changes to Scan-SIP are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Finding triage**: mark a finding as *false positive* or *risk accepted* with a note
+  (`PUT/DELETE /api/v1/scans/{id}/findings/{finding_id}/triage`, `?triage=open|triaged` filter, UI
+  controls and badges). Decisions are stored per project and finding fingerprint, so they apply to every
+  scan of the project; they are included in the JSON export and as SARIF `suppressions`. Needs the new
+  migration `0002` (applied automatically at startup).
 - **Accessibility audit and fixes** (axe-core in real Chrome, desktop and 375 px): primary-button
   contrast raised to AA, link names now contain their visible text, links in text are underlined, no
   horizontal overflow on any page, findings table shows file/line/tool under the rule on narrow

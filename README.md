@@ -27,6 +27,7 @@ small number of things well and is explicit about what it does not do.
 | Scan history survives restarts (SQLite) | Implemented |
 | Cancel a running scan (kills the scanner process group; partial findings are discarded) | Implemented |
 | Export a scan as **SARIF 2.1.0** (GitHub code scanning) or JSON | Implemented; SARIF validated against the official schema |
+| **Triage** findings as *false positive* or *risk accepted* with a note (per project, applies to every scan; filterable; exported as SARIF `suppressions`) | Implemented |
 | Compare a scan with the previous one (new / fixed / unchanged) | Implemented; flagged when either scan was incomplete |
 | One-command **Docker Compose** run (scanners included, workspace mounted read-only) | Implemented; verified end to end |
 | CI runs the real Semgrep + Gitleaks on Ubuntu against the demo project | Implemented |
@@ -38,7 +39,8 @@ unavailable or failed, the scan finishes as `completed_with_errors` and the UI s
 ## Screenshots
 
 Scan of the bundled [`examples/vulnerable-demo`](examples/vulnerable-demo) project with Semgrep 1.189 and
-Gitleaks 8.30.1 installed (secret values are never shown):
+Gitleaks 8.30.1 installed (secret values are never shown). The panel on the right is the finding detail with
+redacted evidence; findings can be triaged there:
 
 ![Scan detail with engines, severity counts and findings](docs/assets/scan-detail.png)
 

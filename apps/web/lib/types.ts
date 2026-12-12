@@ -70,6 +70,18 @@ export interface ScanDetail extends Scan {
   engine_runs: EngineRun[];
 }
 
+export type TriageStatus = "false_positive" | "accepted_risk";
+export const TRIAGE_LABEL: Record<TriageStatus, string> = {
+  false_positive: "False positive",
+  accepted_risk: "Risk accepted",
+};
+
+export interface Triage {
+  status: TriageStatus;
+  note: string;
+  updated_at: string;
+}
+
 export interface Finding {
   id: string;
   scan_id: string;
@@ -87,12 +99,15 @@ export interface Finding {
   fingerprint: string;
   metadata: Record<string, string | number | boolean | null>;
   created_at: string;
+  /** Reviewer decision; shared by every scan of the project. */
+  triage?: Triage | null;
 }
 
 export interface FindingFilters {
   severity?: Severity | "";
   engine?: string;
   tool?: string;
+  triage?: "open" | "triaged" | "";
   limit?: number;
   offset?: number;
 }

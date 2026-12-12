@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -15,7 +15,15 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import VERSION, Settings, get_settings
-from .db import Finding, Project, Scan, init_db, make_engine, make_session_factory
+from .db import (
+    Finding,
+    Project,
+    Scan,
+    Triage,
+    init_db,
+    make_engine,
+    make_session_factory,
+)
 from .export import build_json, build_sarif
 from .orchestrator import ACTIVE, Orchestrator, ScanAlreadyActive
 from .schemas import (
@@ -27,6 +35,8 @@ from .schemas import (
     ScanDetail,
     ScanDiff,
     ScanOut,
+    TriageIn,
+    TriageOut,
 )
 from .workspace import WorkspaceError, resolve_project_path, to_relative
 
@@ -72,7 +82,7 @@ def create_app(
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.cors_origin_list,
-            allow_methods=["GET", "POST", "DELETE"],
+            allow_methods=["GET", "POST", "PUT", "DELETE"],
             allow_headers=["Content-Type"],
         )
 
@@ -111,6 +121,16 @@ def create_app(
     def scan_out(s: Scan, model=ScanOut):
         out = model.model_validate(s)
         out.project_name = s.project.name if s.project else None
+        return out
+
+    def triage_map(db: Session, project_id: str) -> dict[str, Triage]:
+        rows = db.scalars(select(Triage).where(Triage.project_id == project_id)).all()
+        return {t.fingerprint: t for t in rows}
+
+    def finding_out(f: Finding, triage: dict[str, Triage]) -> FindingOut:
+        out = FindingOut.model_validate(f)
+        t = triage.get(f.fingerprint)
+        out.triage = TriageOut.model_validate(t) if t else None
         return out
 
     # ---- health -------------------------------------------------------------------
@@ -240,7 +260,8 @@ def create_app(
             rows,
             key=lambda f: (order.get(f.severity, 99), f.file_path, f.line_start or 0, f.id),
         )
-        doc = build_sarif(scan, rows) if format == "sarif" else build_json(scan, rows)
+        tri = triage_map(db, scan.project_id)
+        doc = build_sarif(scan, rows, tri) if format == "sarif" else build_json(scan, rows, tri)
         ext = "sarif" if format == "sarif" else "json"
         return JSONResponse(
             doc,
@@ -280,6 +301,7 @@ def create_app(
             return {f.fingerprint: f for f in rows}
 
         cur, old = load(scan), load(base)
+        tri = triage_map(db, scan.project_id)
         new_fp = [fp for fp in cur if fp not in old]
         fixed_fp = [fp for fp in old if fp not in cur]
         order = {s.value: i for i, s in enumerate(Severity)}
@@ -302,10 +324,54 @@ def create_app(
                 "fixed": len(fixed_fp),
                 "unchanged": len(cur) - len(new_fp),
             },
-            new=[FindingOut.model_validate(f) for f in pick(cur, new_fp)],
-            fixed=[FindingOut.model_validate(f) for f in pick(old, fixed_fp)],
+            new=[finding_out(f, tri) for f in pick(cur, new_fp)],
+            fixed=[finding_out(f, tri) for f in pick(old, fixed_fp)],
             truncated=max(len(new_fp), len(fixed_fp)) > DIFF_LIST_CAP,
         )
+
+    def _finding_of_scan(db: Session, scan_id: UUID, finding_id: str) -> tuple[Scan, Finding]:
+        scan = _scan_or_404(db, scan_id)
+        f = db.get(Finding, finding_id)
+        if f is None or f.scan_id != scan.id:
+            raise HTTPException(404, "Finding not found.")
+        return scan, f
+
+    @app.put(
+        "/api/v1/scans/{scan_id}/findings/{finding_id}/triage",
+        response_model=TriageOut, tags=["triage"],
+    )  # fmt: skip
+    def set_triage(scan_id: UUID, finding_id: Annotated[str, Path(max_length=64)],
+                   body: TriageIn, db: Db):  # fmt: skip
+        """Mark a finding as a false positive or an accepted risk. The decision is stored for the
+        project and applies to the same finding (tool, rule, file, line) in every scan."""
+        scan, f = _finding_of_scan(db, scan_id, finding_id)
+        t = db.scalar(
+            select(Triage).where(
+                Triage.project_id == scan.project_id, Triage.fingerprint == f.fingerprint
+            )
+        )
+        if t is None:
+            t = Triage(project_id=scan.project_id, fingerprint=f.fingerprint)
+            db.add(t)
+        t.status, t.note = body.status, body.note.strip()
+        db.commit()
+        db.refresh(t)
+        return TriageOut.model_validate(t)
+
+    @app.delete(
+        "/api/v1/scans/{scan_id}/findings/{finding_id}/triage",
+        status_code=204, tags=["triage"],
+    )  # fmt: skip
+    def clear_triage(scan_id: UUID, finding_id: Annotated[str, Path(max_length=64)], db: Db):
+        scan, f = _finding_of_scan(db, scan_id, finding_id)
+        t = db.scalar(
+            select(Triage).where(
+                Triage.project_id == scan.project_id, Triage.fingerprint == f.fingerprint
+            )
+        )
+        if t is not None:
+            db.delete(t)
+            db.commit()
 
     @app.get(
         "/api/v1/scans/{scan_id}/findings",
@@ -317,11 +383,17 @@ def create_app(
         severity: Severity | None = None,
         engine: Annotated[str | None, Query(max_length=64)] = None,
         tool: Annotated[str | None, Query(max_length=64)] = None,
+        triage: Annotated[str | None, Query(pattern="^(open|triaged)$")] = None,
         limit: Limit = 50,
         offset: Offset = 0,
     ):
-        _scan_or_404(db, scan_id)
+        scan = _scan_or_404(db, scan_id)
         conds = [Finding.scan_id == str(scan_id)]
+        triaged_fps = select(Triage.fingerprint).where(Triage.project_id == scan.project_id)
+        if triage == "open":
+            conds.append(Finding.fingerprint.not_in(triaged_fps))
+        elif triage == "triaged":
+            conds.append(Finding.fingerprint.in_(triaged_fps))
         if severity:
             conds.append(Finding.severity == severity.value)
         if engine:
@@ -338,8 +410,9 @@ def create_app(
             .order_by(sev_rank, Finding.file_path, Finding.line_start, Finding.id)
             .limit(limit).offset(offset)
         ).all()  # fmt: skip
+        tri = triage_map(db, scan.project_id)
         return Page(
-            items=[FindingOut.model_validate(f) for f in rows],
+            items=[finding_out(f, tri) for f in rows],
             total=total, limit=limit, offset=offset,
         )  # fmt: skip
 

@@ -7,7 +7,7 @@ no absolute host paths and no secret values can appear.
 from collections.abc import Sequence
 
 from .config import VERSION
-from .db import Finding, Scan
+from .db import Finding, Scan, Triage
 
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 SARIF_LEVEL = {
@@ -26,7 +26,10 @@ def _iso(dt) -> str | None:
     return dt.isoformat() if dt else None
 
 
-def build_json(scan: Scan, findings: Sequence[Finding]) -> dict:
+def build_json(
+    scan: Scan, findings: Sequence[Finding], triage: dict[str, Triage] | None = None
+) -> dict:
+    triage = triage or {}
     return {
         "format": "scan-sip-export/1",
         "scan": {
@@ -65,14 +68,23 @@ def build_json(scan: Scan, findings: Sequence[Finding]) -> dict:
                 "remediation": f.remediation,
                 "fingerprint": f.fingerprint,
                 "metadata": f.meta,
+                "triage": (
+                    {"status": triage[f.fingerprint].status, "note": triage[f.fingerprint].note}
+                    if f.fingerprint in triage
+                    else None
+                ),
             }
             for f in findings
         ],
     }
 
 
-def build_sarif(scan: Scan, findings: Sequence[Finding]) -> dict:
-    """One SARIF run per tool, so each tool's rules stay separate."""
+def build_sarif(
+    scan: Scan, findings: Sequence[Finding], triage: dict[str, Triage] | None = None
+) -> dict:
+    """One SARIF run per tool, so each tool's rules stay separate. Triaged findings carry a
+    SARIF ``suppressions`` entry (code-scanning UIs then treat them as dismissed)."""
+    triage = triage or {}
     by_tool: dict[str, list[Finding]] = {}
     for f in findings:
         by_tool.setdefault(f.tool, []).append(f)
@@ -115,16 +127,24 @@ def build_sarif(scan: Scan, findings: Sequence[Finding]) -> dict:
             }
             if region:
                 location["region"] = region
-            results.append(
-                {
-                    "ruleId": f.rule_id,
-                    "level": SARIF_LEVEL.get(f.severity, "note"),
-                    "message": {"text": f.description or f.title},
-                    "locations": [{"physicalLocation": location}],
-                    "partialFingerprints": {"scanSipFingerprint/v1": f.fingerprint},
-                    "properties": {"scan-sip-severity": f.severity, "engine": f.engine},
-                }
-            )
+            result = {
+                "ruleId": f.rule_id,
+                "level": SARIF_LEVEL.get(f.severity, "note"),
+                "message": {"text": f.description or f.title},
+                "locations": [{"physicalLocation": location}],
+                "partialFingerprints": {"scanSipFingerprint/v1": f.fingerprint},
+                "properties": {"scan-sip-severity": f.severity, "engine": f.engine},
+            }
+            t = triage.get(f.fingerprint)
+            if t:
+                result["suppressions"] = [
+                    {
+                        "kind": "external",
+                        "status": "accepted",
+                        "justification": t.status + (f": {t.note}" if t.note else ""),
+                    }
+                ]
+            results.append(result)
         driver = {
             "name": tool,
             "informationUri": "https://github.com/ph-melo22/scan-sip",

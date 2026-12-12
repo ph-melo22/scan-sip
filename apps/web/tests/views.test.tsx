@@ -354,3 +354,67 @@ describe("Accessibility (axe, jsdom)", () => {
     expect(await audit(container)).toEqual([]);
   });
 });
+
+
+describe("Finding triage", () => {
+  beforeEach(() => {
+    vi.spyOn(api, "getScanDiff").mockRejectedValue(new ApiError(404, "http_error", "none"));
+    vi.spyOn(api, "getScan").mockResolvedValue(detail());
+  });
+
+  it("marks a finding as a false positive with a note and refreshes the list", async () => {
+    const list = vi.spyOn(api, "listFindings").mockResolvedValue(page([finding]));
+    const set = vi.spyOn(api, "setTriage").mockResolvedValue({
+      status: "false_positive",
+      note: "test fixture",
+      updated_at: scanBase.created_at,
+    });
+    render(<ScanDetailView id={scanBase.id} />);
+    await userEvent.click(await screen.findByRole("button", { name: "eval-detected" }));
+    expect(screen.getByText("Not triaged.")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/Note/), "test fixture");
+    const calls = list.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "False positive" }));
+
+    expect(set).toHaveBeenCalledWith(scanBase.id, finding.id, "false_positive", "test fixture");
+    expect(await screen.findByTestId("triage-current")).toHaveTextContent(
+      "False positive — test fixture",
+    );
+    await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(calls));
+  });
+
+  it("clears an existing decision", async () => {
+    const triaged = {
+      ...finding,
+      triage: { status: "accepted_risk" as const, note: "later", updated_at: scanBase.created_at },
+    };
+    vi.spyOn(api, "listFindings").mockResolvedValue(page([triaged]));
+    const clear = vi.spyOn(api, "clearTriage").mockResolvedValue(undefined);
+    render(<ScanDetailView id={scanBase.id} />);
+    await userEvent.click(await screen.findByRole("button", { name: "eval-detected" }));
+    expect(screen.getByTestId("triage-current")).toHaveTextContent("Risk accepted — later");
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(clear).toHaveBeenCalledWith(scanBase.id, finding.id);
+    expect(await screen.findByText("Not triaged.")).toBeInTheDocument();
+  });
+
+  it("shows the API error when saving fails", async () => {
+    vi.spyOn(api, "listFindings").mockResolvedValue(page([finding]));
+    vi.spyOn(api, "setTriage").mockRejectedValue(new ApiError(404, "http_error", "Finding not found."));
+    render(<ScanDetailView id={scanBase.id} />);
+    await userEvent.click(await screen.findByRole("button", { name: "eval-detected" }));
+    await userEvent.click(screen.getByRole("button", { name: "Accept risk" }));
+    expect(await screen.findByText("Finding not found.")).toBeInTheDocument();
+  });
+
+  it("filters by triage state", async () => {
+    const list = vi.spyOn(api, "listFindings").mockResolvedValue(page([finding]));
+    render(<ScanDetailView id={scanBase.id} />);
+    await screen.findByRole("button", { name: "eval-detected" });
+    await userEvent.selectOptions(screen.getByLabelText("Triage"), "open");
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(scanBase.id, expect.objectContaining({ triage: "open" })),
+    );
+  });
+});

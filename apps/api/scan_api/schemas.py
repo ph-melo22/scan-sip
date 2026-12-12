@@ -1,6 +1,7 @@
 """Pydantic request/response models for the public API (no absolute host paths)."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -55,6 +56,22 @@ class ScanDetail(ScanOut):
     engine_runs: list[EngineRunOut]
 
 
+TriageStatus = Literal["false_positive", "accepted_risk"]
+
+
+class TriageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: TriageStatus
+    note: str = Field(default="", max_length=500)
+
+
+class TriageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    status: TriageStatus
+    note: str
+    updated_at: datetime
+
+
 class FindingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
@@ -73,6 +90,7 @@ class FindingOut(BaseModel):
     fingerprint: str
     meta: dict = Field(serialization_alias="metadata")
     created_at: datetime
+    triage: TriageOut | None = None  # reviewer decision, shared by all scans of the project
 
 
 class ScanDiff(BaseModel):

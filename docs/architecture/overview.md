@@ -1,4 +1,4 @@
-# Architecture overview (v0.1.0)
+# Architecture overview (v0.2.x)
 
 Scan-SIP is a **modular monolith**: one FastAPI process (with a background worker thread per scan), one
 SQLite file, and a separate Next.js app. No queues, containers, or external services.
@@ -25,7 +25,8 @@ SQLite file, and a separate Next.js app. No queues, containers, or external serv
 
 ## Data model
 
-`projects` · `scans` (status, timestamps, JSON `summary`) · `findings` · `engine_runs`. Managed by Alembic
+`projects` · `scans` (status, timestamps, JSON `summary`) · `findings` · `engine_runs` · `triage`
+(reviewer decision per project + finding fingerprint, so it carries over to later scans). Managed by Alembic
 migrations (`apps/api/scan_api/migrations`), applied at startup; a database created by v0.1.x is stamped
 as the baseline revision `0001` without touching its data. Deleting a project cascades to its scans,
 findings, and engine runs (never to files on disk). Raw scanner output is not stored.
