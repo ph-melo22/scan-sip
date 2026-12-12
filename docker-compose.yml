@@ -1,0 +1,50 @@
+# Scan-SIP on localhost:  docker compose up --build   ->  http://localhost:3000
+#
+#   SCAN_WORKSPACE=~/code docker compose up --build
+#
+# The workspace is mounted READ-ONLY: Scan-SIP can read the projects you put there and
+# can never change them. Ports are published on 127.0.0.1 only; there is no authentication,
+# so do not expose them to a network.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ${SCAN_WORKSPACE:-./workspace}:/workspace:ro
+      - scan-data:/data
+    environment:
+      SCAN_CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/scan
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        NEXT_PUBLIC_SCAN_API_URL: http://localhost:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /web/.next/cache
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  scan-data:

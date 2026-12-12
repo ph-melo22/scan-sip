@@ -1,6 +1,6 @@
 """SQLAlchemy models and session handling.
 
-Schema strategy for v0.1.0: tables are created with ``Base.metadata.create_all`` at
+Schema strategy for v0.x: tables are created with ``Base.metadata.create_all`` at
 startup (see ``init_db``). There are no migrations yet; schema changes before 1.0 may
 require recreating the SQLite file. Alembic is a roadmap item.
 """

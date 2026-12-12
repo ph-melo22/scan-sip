@@ -7,13 +7,13 @@
 *Scan-SIP* = **S**oftware **I**ntelligence **P**latform.
 
 Scan-SIP is a local-first, open-source tool that inspects a code repository on your machine and shows
-its security and engineering health in a web dashboard. This is **v0.1.0**, an early MVP: it does a
-small number of things and is explicit about what it does not do.
+its security and engineering health in a web dashboard. This is **v0.2.0**, an early release: it does a
+small number of things well and is explicit about what it does not do.
 
 > **Status:** early MVP. Not production-ready, not a security certification.
 > A scan with no findings does **not** mean a project is secure.
 
-## What v0.1.0 does
+## What v0.2.0 does
 
 | Capability | Status |
 |---|---|
@@ -25,7 +25,11 @@ small number of things and is explicit about what it does not do.
 | Normalized findings (stable IDs, severity, rule, relative file, line, redacted evidence, remediation) | Implemented |
 | Dashboard: overview, projects, project detail, scan detail with filters | Implemented |
 | Scan history survives restarts (SQLite) | Implemented |
-| Cancelling a running scan | `not_implemented` (the `cancelled` status exists but is never set) |
+| Cancel a running scan (kills the scanner process group; partial findings are discarded) | Implemented |
+| Export a scan as **SARIF 2.1.0** (GitHub code scanning) or JSON | Implemented; SARIF validated against the official schema |
+| Compare a scan with the previous one (new / fixed / unchanged) | Implemented; flagged when either scan was incomplete |
+| One-command **Docker Compose** run (scanners included, workspace mounted read-only) | Implemented; verified end to end |
+| CI runs the real Semgrep + Gitleaks on Ubuntu against the demo project | Implemented |
 | Bugs/QA, architecture, design-system, DevOps, documentation, observability, AI, governance engines | **Roadmap only** — see [docs/roadmap](docs/roadmap/README.md) |
 
 A missing scanner is reported as **`unavailable`**, never as a clean result. If any engine is
@@ -64,6 +68,20 @@ Then start the API and the web app (see [Quick start](#quick-start)), add the pr
   - [Gitleaks](https://github.com/gitleaks/gitleaks) — e.g. `brew install gitleaks`
 
 ## Quick start
+
+### Option A — Docker (nothing to install but Docker)
+
+```bash
+git clone https://github.com/ph-melo22/scan-sip.git && cd scan-sip
+SCAN_WORKSPACE=~/code docker compose up --build     # folder with the projects to scan
+```
+
+Open **http://localhost:3000**. The image includes Semgrep and Gitleaks; your projects are mounted
+**read-only**, the containers run as non-root with a read-only filesystem, and ports are published on
+`127.0.0.1` only. Project paths in the UI are relative to the mounted folder (`my-app`, not `~/code/my-app`).
+First build downloads Semgrep and takes a few minutes.
+
+### Option B — from source
 
 ```bash
 git clone https://github.com/ph-melo22/scan-sip.git && cd scan-sip
@@ -170,7 +188,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.
 ## Known limitations
 
 - Single-process, in-memory scheduling: scans interrupted by a restart are marked `failed`.
-- One active scan per project; no cancellation.
+- Scan comparison matches findings by `tool|rule|file|line`: moving code shows up as one fixed + one new.
+- One active scan per project.
 - Engineering metrics are an inventory, **not** a maintainability or technical-debt score.
 - No severity score; severities come from tools via a documented mapping (`unknown` when absent —
   Gitleaks provides none).

@@ -1,0 +1,49 @@
+# Scan-SIP API with Semgrep and Gitleaks installed. Runs as a non-root user.
+FROM python:3.12-slim
+
+ARG UV_VERSION=0.12.21
+ARG SEMGREP_VERSION=1.189.0
+ARG GITLEAKS_VERSION=8.30.1
+ARG TARGETARCH
+ENV PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl ca-certificates git \
+ && rm -rf /var/lib/apt/lists/*
+
+# Semgrep in its own venv (its dependencies must not mix with the API's).
+RUN python -m venv /opt/semgrep \
+ && /opt/semgrep/bin/pip install --no-cache-dir "semgrep==${SEMGREP_VERSION}" \
+ && ln -s /opt/semgrep/bin/semgrep /usr/local/bin/semgrep
+
+# Gitleaks release binary, checksum-verified.
+RUN case "${TARGETARCH:-amd64}" in \
+      amd64) ARCH=x64;   SHA=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;; \
+      arm64) ARCH=arm64; SHA=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;; \
+      *) echo "unsupported arch ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+ && curl -sSfL -o /tmp/gitleaks.tgz \
+      "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_${ARCH}.tar.gz" \
+ && echo "${SHA}  /tmp/gitleaks.tgz" | sha256sum -c - \
+ && tar -xzf /tmp/gitleaks.tgz -C /usr/local/bin gitleaks \
+ && rm /tmp/gitleaks.tgz
+
+RUN pip install --no-cache-dir "uv==${UV_VERSION}"
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md ./
+COPY apps/api apps/api
+COPY engines engines
+COPY packages packages
+RUN uv sync --locked --no-dev --python /usr/local/bin/python
+
+RUN useradd --system --uid 10001 --create-home scan \
+ && mkdir -p /data /workspace && chown scan /data
+USER scan
+
+ENV SCAN_ENV=development \
+    SCAN_WORKSPACE=/workspace \
+    SCAN_DATABASE_URL=sqlite:////data/scan.db
+EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=3s --retries=5 \
+  CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+CMD ["/app/.venv/bin/uvicorn", "scan_api.main:app_factory", "--factory", "--host", "0.0.0.0", "--port", "8000"]

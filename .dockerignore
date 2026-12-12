@@ -1,0 +1,14 @@
+.git
+.venv
+**/node_modules
+**/.next
+.env
+.env.*
+*.db
+scan-workspace
+workspace
+docs
+examples
+**/__pycache__
+.pytest_cache
+.ruff_cache

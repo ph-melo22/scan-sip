@@ -41,3 +41,22 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: semgrep --version && gitleaks version
       - run: uv run pytest -q -m integration -rs
+
+  docker:
+    # The Compose stack must keep building (API with scanners + web UI).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      - name: Smoke test the API image
+        run: |
+          mkdir -p workspace
+          docker compose up -d api
+          for i in $(seq 1 30); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q api)")" = healthy ] && break
+            sleep 2
+          done
+          curl -sSf http://127.0.0.1:8000/health
+          docker compose exec -T api semgrep --version
+          docker compose exec -T api gitleaks version
+          docker compose down -v

@@ -4,6 +4,27 @@ All notable changes to Scan-SIP are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may include breaking changes).
 
+## [0.2.0] - 2026-12-12
+
+### Added
+- **Cancel a running scan** (`POST /api/v1/scans/{id}/cancel`, "Cancel scan" button). The scanner
+  process group is killed within ~0.2 s; findings of a cancelled scan are discarded and the scan ends
+  as `cancelled`.
+- **Export** a finished scan as SARIF 2.1.0 or JSON (`GET /api/v1/scans/{id}/export?format=`). SARIF
+  output is validated against the official schema and works with GitHub code scanning. Findings
+  without a severity (e.g. Gitleaks) are exported as `warning`, never `note`.
+- **Scan comparison** (`GET /api/v1/scans/{id}/diff`) and a "Changes since the previous scan" panel:
+  new / fixed / unchanged findings, with a warning when either scan was incomplete.
+- **Docker Compose** (`Dockerfile.api`, `Dockerfile.web`, `docker-compose.yml`): API with Semgrep
+  and Gitleaks (checksum-verified), web UI, workspace mounted read-only, non-root, read-only root
+  filesystem, ports on 127.0.0.1 only.
+- CI: an integration job runs the **real Semgrep and Gitleaks** on Ubuntu against the demo project
+  (checks findings, that no secret value or host path appears in any response, and cancellation) and a
+  job that builds the Docker images and smoke-tests the API.
+
+### Changed
+- New engine status `cancelled`. Engine callables now receive a `threading.Event` to honour cancel.
+
 ## [0.1.0] - 2026-12-11
 
 First public release (early MVP).
@@ -29,4 +50,5 @@ First public release (early MVP).
 - Tested on macOS; Linux expected; Windows unsupported.
 - Semgrep's default ruleset is downloaded from the Semgrep registry (rules only).
 
+[0.2.0]: https://github.com/ph-melo22/scan-sip/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ph-melo22/scan-sip/releases/tag/v0.1.0
