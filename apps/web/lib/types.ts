@@ -9,7 +9,7 @@ export type ScanStatus =
   | "failed"
   | "cancelled";
 
-export type EngineStatus = "completed" | "failed" | "skipped" | "unavailable";
+export type EngineStatus = "completed" | "failed" | "skipped" | "unavailable" | "cancelled";
 
 export interface Page<T> {
   items: T[];
@@ -98,3 +98,16 @@ export interface FindingFilters {
 }
 
 export const isActive = (s: ScanStatus) => s === "queued" || s === "running";
+
+export interface ScanDiff {
+  scan_id: string;
+  base_scan_id: string;
+  /** False when either scan was incomplete: "fixed" may only mean "not analysed". */
+  comparable: boolean;
+  counts: { new: number; fixed: number; unchanged: number };
+  new: Finding[];
+  fixed: Finding[];
+  truncated: boolean;
+}
+
+export type ExportFormat = "json" | "sarif";

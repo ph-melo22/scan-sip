@@ -172,6 +172,10 @@ describe("Project detail", () => {
 });
 
 describe("Scan detail", () => {
+  beforeEach(() => {
+    vi.spyOn(api, "getScanDiff").mockRejectedValue(new ApiError(404, "http_error", "none"));
+  });
+
   it("renders findings with a redacted-evidence detail panel", async () => {
     vi.spyOn(api, "getScan").mockResolvedValue(detail());
     vi.spyOn(api, "listFindings").mockResolvedValue(page([finding]));
@@ -233,5 +237,66 @@ describe("Scan detail", () => {
         expect.objectContaining({ severity: "high", offset: 0 }),
       ),
     );
+  });
+});
+
+describe("Scan detail: cancel, export and comparison", () => {
+  beforeEach(() => {
+    vi.spyOn(api, "getScanDiff").mockRejectedValue(new ApiError(404, "http_error", "none"));
+    vi.spyOn(api, "listFindings").mockResolvedValue(page([]));
+  });
+
+  it("cancels a running scan and shows no export links yet", async () => {
+    vi.spyOn(api, "getScan").mockResolvedValue(detail({ status: "running", finished_at: null }));
+    const cancel = vi.spyOn(api, "cancelScan").mockResolvedValue({ ...scanBase, status: "running" });
+    render(<ScanDetailView id={scanBase.id} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel scan" }));
+    expect(cancel).toHaveBeenCalledWith(scanBase.id);
+    expect(screen.queryByRole("link", { name: /export/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the API error when cancelling fails", async () => {
+    vi.spyOn(api, "getScan").mockResolvedValue(detail({ status: "running", finished_at: null }));
+    vi.spyOn(api, "cancelScan").mockRejectedValue(new ApiError(409, "http_error", "Scan is not running."));
+    render(<ScanDetailView id={scanBase.id} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel scan" }));
+    expect(await screen.findByText("Scan is not running.")).toBeInTheDocument();
+  });
+
+  it("offers SARIF and JSON export for finished scans", async () => {
+    vi.spyOn(api, "getScan").mockResolvedValue(detail());
+    render(<ScanDetailView id={scanBase.id} />);
+    const sarif = await screen.findByRole("link", { name: "Export SARIF" });
+    expect(sarif).toHaveAttribute("href", expect.stringContaining(`/scans/${scanBase.id}/export?format=sarif`));
+    expect(screen.getByRole("link", { name: "Export JSON" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("format=json"),
+    );
+    expect(screen.queryByRole("button", { name: "Cancel scan" })).not.toBeInTheDocument();
+  });
+
+  it("shows new/fixed counts and warns when the comparison is not trustworthy", async () => {
+    vi.spyOn(api, "getScan").mockResolvedValue(detail());
+    vi.spyOn(api, "getScanDiff").mockResolvedValue({
+      scan_id: scanBase.id,
+      base_scan_id: "x",
+      comparable: false,
+      counts: { new: 2, fixed: 1, unchanged: 5 },
+      new: [finding],
+      fixed: [],
+      truncated: false,
+    });
+    render(<ScanDetailView id={scanBase.id} />);
+    const panel = await screen.findByTestId("scan-diff");
+    expect(panel).toHaveTextContent("New2");
+    expect(panel).toHaveTextContent("Fixed1");
+    expect(screen.getByTestId("diff-not-comparable")).toHaveTextContent(/not analysed/i);
+  });
+
+  it("hides the comparison for the first scan of a project", async () => {
+    vi.spyOn(api, "getScan").mockResolvedValue(detail());
+    render(<ScanDetailView id={scanBase.id} />);
+    await screen.findByRole("link", { name: "Export SARIF" });
+    expect(screen.queryByTestId("scan-diff")).not.toBeInTheDocument();
   });
 });

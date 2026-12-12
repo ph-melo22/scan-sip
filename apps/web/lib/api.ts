@@ -1,10 +1,12 @@
 import type {
+  ExportFormat,
   Finding,
   FindingFilters,
   Page,
   Project,
   Scan,
   ScanDetail,
+  ScanDiff,
 } from "./types";
 
 export const API_BASE = (process.env.NEXT_PUBLIC_SCAN_API_URL ?? "http://127.0.0.1:8000").replace(
@@ -86,6 +88,12 @@ export const api = {
     request<Page<Scan>>(
       `/api/v1/scans${qs({ project_id: opts.projectId, limit: opts.limit ?? 20, offset: opts.offset })}`,
     ),
+  cancelScan: (id: string) =>
+    request<Scan>(`/api/v1/scans/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  getScanDiff: (id: string) =>
+    request<ScanDiff>(`/api/v1/scans/${encodeURIComponent(id)}/diff`),
+  exportUrl: (id: string, format: ExportFormat) =>
+    `${API_BASE}/api/v1/scans/${encodeURIComponent(id)}/export?format=${format}`,
   getScan: (id: string) => request<ScanDetail>(`/api/v1/scans/${encodeURIComponent(id)}`),
   listFindings: (scanId: string, f: FindingFilters = {}) =>
     request<Page<Finding>>(

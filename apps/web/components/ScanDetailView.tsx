@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAsync } from "@/lib/hooks";
 import { type Finding, SEVERITIES, type Severity, isActive } from "@/lib/types";
+import { ScanDiffPanel } from "./ScanDiffPanel";
 import { SeverityCounts } from "./SeverityCounts";
 import {
   Card,
@@ -32,6 +33,21 @@ export function ScanDetailView({ id }: { id: string }) {
   const [engine, setEngine] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Finding | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  const cancel = async () => {
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await api.cancelScan(id);
+      scan.reload();
+    } catch (e) {
+      setCancelError(e instanceof Error ? e.message : "Could not cancel the scan.");
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const finished = !!scan.data && !isActive(scan.data.status);
   const findings = useAsync(
@@ -67,8 +83,43 @@ export function ScanDetailView({ id }: { id: string }) {
             {formatDuration(s.started_at, s.finished_at)}
           </>
         }
-        actions={<StatusBadge status={s.status} />}
+        actions={
+          <>
+            {isActive(s.status) && (
+              <button
+                type="button"
+                className={buttonClass("danger")}
+                onClick={cancel}
+                disabled={cancelling}
+              >
+                {cancelling ? "Cancelling…" : "Cancel scan"}
+              </button>
+            )}
+            {finished && (
+              <>
+                <a
+                  className={buttonClass("secondary")}
+                  href={api.exportUrl(s.id, "sarif")}
+                  download
+                  title="SARIF 2.1.0 — importable into GitHub code scanning"
+                >
+                  Export SARIF
+                </a>
+                <a className={buttonClass("secondary")} href={api.exportUrl(s.id, "json")} download>
+                  Export JSON
+                </a>
+              </>
+            )}
+            <StatusBadge status={s.status} />
+          </>
+        }
       />
+
+      {cancelError && (
+        <p role="alert" className="mb-4 rounded border border-danger/50 bg-danger/10 p-3 text-sm">
+          {cancelError}
+        </p>
+      )}
 
       {isActive(s.status) && <Loading label="Scan in progress — this page updates automatically." />}
 
@@ -132,6 +183,8 @@ export function ScanDetailView({ id }: { id: string }) {
             <SeverityCounts counts={s.summary.severity_counts} />
           </section>
         )}
+
+        {finished && <ScanDiffPanel scanId={s.id} />}
 
         {finished && s.summary.engineering && s.summary.engineering.file_count !== undefined && (
           <Card aria-labelledby="eng-summary">
